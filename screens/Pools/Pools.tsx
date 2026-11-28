@@ -65,7 +65,6 @@ type PoolKey = 'ironwood' | 'orchard' | 'sapling' | 'transparent';
 type Pool = {
   key: PoolKey;
   total: number;
-  /** Spendable for the shielded pools, confirmed for transparent. */
   ready: number;
   atomicTotal?: string;
   atomicReady?: string;
@@ -395,11 +394,7 @@ const Pools: React.FunctionComponent<PoolsProps> = ({ navigation }) => {
                         title={t(`pools.${pool.key}-title`)}
                         subtitle={
                           <Text variant="bodySmall" tone="muted">
-                            {t(
-                              transparent
-                                ? 'pools.confirmed'
-                                : 'pools.spendable',
-                            )}{' '}
+                            {t('pools.confirmed')}{' '}
                             <Text
                               variant="bodySmall"
                               testID={`pools.${pool.key}.ready`}
