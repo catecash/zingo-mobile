@@ -199,7 +199,7 @@ const CustomTabBar = ({
   navigation,
 }: BottomTabBarProps): React.ReactElement => {
   const reportHeight = useContext(BottomTabBarHeightCallbackContext);
-  const { translate } = useContext(ContextAppLoaded);
+  const { translate, walletChainName } = useContext(ContextAppLoaded);
   const { width: screenW } = useWindowDimensions();
   const widthFull = Math.min(FULL.width, screenW - GUTTER * 2);
   const count = state.routes.length;
@@ -256,7 +256,8 @@ const CustomTabBar = ({
                 testID={`tab.${route.name.toLowerCase()}`}
                 routeName={route.name}
                 focused={focused}
-                label={translate(tabOf(route.name).label) as string}
+                label={translate(route.name === Route.Swap && walletChainName.startsWith('catecash-')
+                  ? 'cate-trade.title' : tabOf(route.name).label) as string}
                 onPress={() => press(route, focused)}
                 onLongPress={() =>
                   navigation.emit({ type: 'tabLongPress', target: route.key })

@@ -6,7 +6,7 @@ import {
   createBottomTabNavigator,
 } from '@react-navigation/bottom-tabs';
 
-import { Route } from '@app/AppState';
+import { ChainNameEnum, Route } from '@app/AppState';
 import { ContextAppLoaded, useSwapService } from '@app/context';
 import { AppDrawerParamList, HomeTabParamList } from '@app/types';
 import CustomTabBar from './CustomTabBar';
@@ -21,6 +21,7 @@ import History from '@screens/History';
 import Send from '@screens/Send';
 import Receive from '@screens/Receive';
 import Swap from '@screens/Swap';
+import CateTrade from '@screens/CateTrade/CateTrade';
 import Settings from '@screens/Settings';
 import {
   AddWallet,
@@ -128,8 +129,11 @@ const renderTabBar = (props: BottomTabBarProps) => <CustomTabBar {...props} />;
 // through; without either the tab is absent. Swap needs the same plus the
 // swap service, which exists on mainnet alone.
 function HomeTabs() {
-  const { readOnly, server } = useContext(ContextAppLoaded);
+  const { readOnly, server, walletChainName } = useContext(ContextAppLoaded);
   const swapService = useSwapService();
+  const catecash = walletChainName === ChainNameEnum.catecashDevnetChainName ||
+    walletChainName === ChainNameEnum.catecashTestnetChainName ||
+    walletChainName === ChainNameEnum.catecashMainnetChainName;
   return (
     <Tab.Navigator
       detachInactiveScreens={true}
@@ -144,8 +148,8 @@ function HomeTabs() {
         <Tab.Screen name={Route.Send} component={Send} />
       )}
       <Tab.Screen name={Route.Receive} component={Receive} />
-      {!readOnly && server.kind === 'remote' && !!swapService && (
-        <Tab.Screen name={Route.Swap} component={Swap} />
+      {!readOnly && server.kind === 'remote' && (catecash || !!swapService) && (
+        <Tab.Screen name={Route.Swap} component={catecash ? CateTrade : Swap} />
       )}
     </Tab.Navigator>
   );
