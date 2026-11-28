@@ -47,7 +47,9 @@ function ensureNativeDigest() {
     return Uint8Array.from(sha256(new Uint8Array(input))).buffer;
   };
   if (!globalThis.crypto) Object.defineProperty(globalThis, 'crypto', { value: { subtle: { digest } }, configurable: true });
-  else if (!globalThis.crypto.subtle) Object.defineProperty(globalThis.crypto, 'subtle', { value: { digest }, configurable: true });
+  else if (typeof globalThis.crypto.subtle?.digest !== 'function') {
+    Object.defineProperty(globalThis.crypto, 'subtle', { value: { digest }, configurable: true });
+  }
 }
 
 function keyFromPhrase(phrase: string): Uint8Array {
