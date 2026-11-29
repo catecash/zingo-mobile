@@ -1,157 +1,157 @@
-import React, { useContext, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import Clipboard from '@react-native-clipboard/clipboard';
-import { ChainNameEnum } from '@app/AppState';
+import React, { useCallback, useContext, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { ChainNameEnum, Route } from '@app/AppState';
 import { ContextAppLoaded } from '@app/context';
-import { space8, space12, space16, space20, useTheme } from '@app/theme';
-import {
-  sendSolana,
-  solanaBalances,
-  solanaReceiveAddress,
-  type SolanaAsset,
-  type SolanaCluster,
-} from '@app/walletBackend/solanaWallet';
+import type { WalletNavigation } from '@app/types';
+import { space8, space16, space20, useTheme } from '@app/theme';
 import Header from '@ui/widgets/Header';
 import Card from '@ui/widgets/Card';
 import Button from '@ui/primitives/Button';
 import Text from '@ui/primitives/Text';
 import TextField from '@ui/primitives/TextField';
-
-const formatUnits = (raw: bigint, decimals: number) => {
-  const scale = 10n ** BigInt(decimals);
-  const fraction = String(raw % scale).padStart(decimals, '0').replace(/0+$/, '');
-  return `${raw / scale}${fraction ? '.' + fraction : ''}`;
-};
+import {
+  makeOffer, prepareTake,
+  type CateSwap,
+} from '@app/walletBackend/catecashSwap';
+import { parseOfferAmount } from '@app/walletBackend/swapAmount';
+import { solanaEnabled } from '@app/walletBackend/solanaPreference';
+import { dismissOnDrag } from '@ui/primitives/keyboardDismiss';
+import { formatUnits } from './swapText';
 
 const CateTrade = () => {
   const { translate, walletChainName, walletId, readOnly, seedBackedUp } = useContext(ContextAppLoaded);
+  const navigation = useNavigation<WalletNavigation>();
   const { colors } = useTheme();
   const t = (key: string) => translate(`cate-trade.${key}`) as string;
-  const cluster: SolanaCluster = walletChainName === ChainNameEnum.catecashDevnetChainName ? 'devnet' : 'mainnet';
-  const storageKey = `catecash.solana.enabled.${walletId}`;
+  const mainnetWallet = walletChainName === ChainNameEnum.catecashMainnetChainName;
   const [enabled, setEnabled] = useState(false);
-  const [owner, setOwner] = useState('');
-  const [sol, setSol] = useState('—');
-  const [catecoin, setCatecoin] = useState('—');
-  const [asset, setAsset] = useState<SolanaAsset>('SOL');
-  const [recipient, setRecipient] = useState('');
-  const [amount, setAmount] = useState('');
+  const [solanaReady, setSolanaReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [direction, setDirection] = useState<'take' | 'make'>('make');
+  const [offerAmount, setOfferAmount] = useState('100');
+  const [offerAddress, setOfferAddress] = useState('');
+  const offerAtoms = parseOfferAmount(offerAmount);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let active = true;
-    setEnabled(false);
-    setOwner('');
-    if (!readOnly) {
-      AsyncStorage.getItem(storageKey).then(async saved => {
-        if (saved !== '1') return;
-        const address = await solanaReceiveAddress();
+    setSolanaReady(false);
+    if (mainnetWallet && !readOnly) {
+      solanaEnabled(walletId).then(async saved => {
         if (!active) return;
-        setOwner(address);
+        if (!saved) {
+          setEnabled(false);
+          setSolanaReady(true);
+          return;
+        }
         setEnabled(true);
-        const balances = await solanaBalances(cluster);
-        if (!active) return;
-        setSol(formatUnits(balances.sol, 9));
-        setCatecoin(formatUnits(balances.catecoin, 6));
-      }).catch(error => { if (active) setMessage(String(error)); });
+        setSolanaReady(true);
+      }).catch(error => { if (active) {
+        setEnabled(false);
+        setSolanaReady(true);
+        setMessage(String(error));
+      } });
+    } else {
+      setEnabled(false);
+      setSolanaReady(true);
     }
     return () => { active = false; };
-  }, [storageKey, cluster, readOnly]);
+  }, [mainnetWallet, readOnly, walletId]));
 
-  const refresh = async () => {
-    const balances = await solanaBalances(cluster);
-    setSol(formatUnits(balances.sol, 9));
-    setCatecoin(formatUnits(balances.catecoin, 6));
-  };
-
-  const toggle = async (next: boolean) => {
+  const runSwap = async (action: () => Promise<string | CateSwap>) => {
     setBusy(true);
     setMessage('');
     try {
-      if (next) {
-        if (!seedBackedUp) throw new Error(t('backup-first'));
-        const address = await solanaReceiveAddress();
-        await AsyncStorage.setItem(storageKey, '1');
-        setOwner(address);
-        setEnabled(true);
-        await refresh();
+      if (!mainnetWallet || !enabled || readOnly || !seedBackedUp) {
+        throw new Error('Open a backed-up Catecash Mainnet wallet and enable Solana.');
+      }
+      const progress = await action();
+      if (typeof progress === 'string') {
+        setMessage(progress);
       } else {
-        await AsyncStorage.setItem(storageKey, '0');
-        setEnabled(false);
-        setOwner('');
-        setSol('—');
-        setCatecoin('—');
+        navigation.navigate(Route.CateSwapDetail, { orderAddress: progress.orderAddress });
       }
     } catch (error) { setMessage(String(error)); }
     finally { setBusy(false); }
   };
 
-  const submit = async () => {
-    setBusy(true);
-    setMessage('');
-    try {
-      const signature = await sendSolana(cluster, asset, recipient.trim(), amount.trim(), owner);
-      setRecipient('');
-      setAmount('');
-      setMessage(`${t('submitted')}: ${signature}`);
-      await refresh();
-    } catch (error) { setMessage(String(error)); }
-    finally { setBusy(false); }
-  };
-
-  const confirmSend = () => {
-    Alert.alert(t('confirm-title'), `${amount} ${asset}\n${recipient.trim()}\n${cluster}\n${t('fee-note')}`, [
+  const confirmSwap = (title: string, detail: string, action: () => Promise<string | CateSwap>) => {
+    Alert.alert(title, detail, [
       { text: t('cancel'), style: 'cancel' },
-      { text: t('send'), onPress: () => { submit(); } },
+      { text: 'Continue', onPress: () => { runSwap(action); } },
     ]);
   };
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bgCanvas }]}>
       <Header title={t('title')} noBalance noPriceRow />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <KeyboardAwareScrollView
+        style={styles.root}
+        contentContainerStyle={styles.content}
+        bottomOffset={space20}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={dismissOnDrag}
+        showsVerticalScrollIndicator={false}
+      >
         <Card>
-          <Text variant="screenTitle">{t('headline')}</Text>
-          <Text variant="bodySmall" tone="muted">{t('description')}</Text>
-          <View style={styles.row}>
-            <Text variant="bodyStrong">{t('solana-wallet')}</Text>
-            <Switch value={enabled} onValueChange={next => { toggle(next); }} disabled={busy || readOnly}
-              trackColor={{ false: colors.bgSwitchOff, true: colors.bgAccent }} thumbColor={colors.fgSwitchThumb} />
-          </View>
-          <Text variant="bodySmall" tone="muted">{t('toggle-note')}</Text>
+          <Text variant="screenTitle">Catecoin ↔ CATE</Text>
+          <Text variant="bodySmall" tone="muted">100 Catecoin = 1 CATE</Text>
         </Card>
-        {enabled && (
-          <>
+        {!solanaReady && <Card><Text variant="bodySmall" tone="muted">Loading Solana account…</Text></Card>}
+        {solanaReady && !enabled && !readOnly && (
+          <Card>
+            <Text variant="subtitle">Solana is off</Text>
+            <Text variant="bodySmall" tone="muted">Enable the Solana account in Settings to make or take an offer.</Text>
+            <Button variant="primary" title="Open Settings" onPress={() => navigation.navigate(Route.Settings)} />
+          </Card>
+        )}
+        {solanaReady && enabled && (
+          <Card>
             <Card>
-              <Text variant="subtitle">{cluster === 'devnet' ? t('devnet') : t('mainnet')}</Text>
-              <Text variant="bodyStrong">{sol} SOL</Text>
-              <Text variant="bodyStrong">{catecoin} {cluster === 'devnet' ? t('mock-catecoin') : 'Catecoin'}</Text>
-              <Button variant="secondary" title={t('refresh')} onPress={() => { refresh().catch(error => setMessage(String(error))); }} />
+              <Text variant="caption" tone="muted">You give</Text>
+              <Text variant="subtitle">{direction === 'make' ? 'Catecoin' : 'CATE'}</Text>
+              {direction === 'make' ? (
+                <TextField label="" accessibilityLabel="Catecoin amount" value={offerAmount}
+                  onChangeText={setOfferAmount} keyboardType="decimal-pad" />
+              ) : <Text variant="bodySmall" tone="muted">Amount set by the offer</Text>}
             </Card>
+            <Button variant="secondary" title="⇅" accessibilityLabel="Flip swap direction"
+              testID="cate-swap.flip" style={styles.flip}
+              onPress={() => { setDirection(direction === 'make' ? 'take' : 'make'); setMessage(''); }} />
             <Card>
-              <Text variant="subtitle">{t('receive')}</Text>
-              <Text variant="address">{owner}</Text>
-              <Text variant="bodySmall" tone="muted">{t('receive-note')}</Text>
-              <Button variant="secondary" title={t('copy')} onPress={() => { Clipboard.setString(owner); setMessage(t('copied')); }} />
+              <Text variant="caption" tone="muted">You receive</Text>
+              <Text variant="subtitle">{direction === 'make' ? 'CATE' : 'Catecoin'}</Text>
+              <Text variant="screenTitle">{direction === 'make' && offerAtoms !== undefined
+                ? formatUnits(offerAtoms, 8) : '—'}</Text>
             </Card>
-            <Card>
-              <Text variant="subtitle">{t('send')}</Text>
-              <View style={styles.row}>
-                <Button variant={asset === 'SOL' ? 'primary' : 'secondary'} title="SOL" onPress={() => setAsset('SOL')} />
-                <Button variant={asset === 'Catecoin' ? 'primary' : 'secondary'} title="Catecoin" onPress={() => setAsset('Catecoin')} />
-              </View>
-              <TextField label={t('recipient')} value={recipient} onChangeText={setRecipient} mono autoCapitalize="none" autoCorrect={false} />
-              <TextField label={t('amount')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-              <Button variant="primary" title={t('review-send')} onPress={confirmSend} disabled={busy || !recipient.trim() || !amount.trim()} busy={busy} />
-            </Card>
-          </>
+            {direction === 'take' ? (
+              <>
+                <Text variant="bodySmall" tone="muted">Enter a funded offer address to review the amount before locking CATE.</Text>
+                <TextField label="Offer address" value={offerAddress} onChangeText={setOfferAddress}
+                  mono autoCapitalize="none" autoCorrect={false} />
+                <Button variant="primary" title="Review offer" disabled={busy || !offerAddress.trim()}
+                  onPress={() => { runSwap(() => prepareTake(walletId, offerAddress.trim())); }} />
+              </>
+            ) : (
+              <>
+                <Text variant="bodySmall" tone="muted">1–1,000,000 Catecoin. Another wallet must take your offer.</Text>
+                <Button variant="primary" title="Make offer" disabled={busy || offerAtoms === undefined}
+                  onPress={() => {
+                    if (offerAtoms === undefined) return;
+                    confirmSwap('Offer Catecoin on Mainnet',
+                      `${formatUnits(offerAtoms, 6)} Catecoin will enter the swap program for ${formatUnits(offerAtoms, 8)} CATE. Keep this wallet available until the offer settles or you recover it.`,
+                      () => makeOffer(walletId, offerAtoms));
+                  }} />
+              </>
+            )}
+          </Card>
         )}
         {readOnly && <Text variant="bodySmall" tone="muted">{t('view-only')}</Text>}
         {!!message && <Text variant="bodySmall" tone="warning">{message}</Text>}
         <Text variant="bodySmall" tone="muted">{t('swap-status')}</Text>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 };
@@ -159,7 +159,7 @@ const CateTrade = () => {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: space20, paddingTop: space20, paddingBottom: 120, gap: space16 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space12, marginTop: space8 },
+  flip: { alignSelf: 'center', width: 56, marginVertical: -space8 },
 });
 
 export default CateTrade;

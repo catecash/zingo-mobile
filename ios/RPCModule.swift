@@ -1814,6 +1814,41 @@ class RPCModule: NSObject {
       }
   }
 
+  @objc(catecashSwapPublicKey:resolve:reject:)
+  func catecashSwapPublicKey(_ address: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of { try ZingoBindings.catecashSwapPublicKey(address: address) }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
+  @objc(catecashSwapPrepare:request:resolve:reject:)
+  func catecashSwapPrepare(_ address: String, request: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of { try ZingoBindings.catecashSwapPrepare(address: address, request: request) }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
+  @objc(catecashSwapClaim:request:resolve:reject:)
+  func catecashSwapClaim(_ address: String, request: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of { try ZingoBindings.catecashSwapClaim(address: address, request: request) }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
+  @objc(catecashSwapLock:resolve:reject:)
+  func catecashSwapLock(_ request: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of { try ZingoBindings.catecashSwapLock(request: request) }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
+  @objc(catecashSwapSecret:reject:)
+  func catecashSwapSecret(_ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of { ZingoBindings.catecashSwapSecret() }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
   @objc(reserveRefundAddressProcess:reject:)
   func reserveRefundAddressProcess(_ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
       DispatchQueue.global(qos: .userInitiated).async {

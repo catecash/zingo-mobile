@@ -141,6 +141,11 @@ interface RPCModuleAPI {
     amount: string,
     memoHex: string,
   ): Promise<string>;
+  catecashSwapPublicKey(address: string): Promise<string>;
+  catecashSwapPrepare(address: string, request: string): Promise<string>;
+  catecashSwapClaim(address: string, request: string): Promise<string>;
+  catecashSwapLock(request: string): Promise<string>;
+  catecashSwapSecret(): Promise<string>;
   reserveRefundAddressProcess(): Promise<string>;
   deriveRefundAddressProcess(): Promise<string>;
 

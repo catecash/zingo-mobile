@@ -22,6 +22,8 @@ import Send from '@screens/Send';
 import Receive from '@screens/Receive';
 import Swap from '@screens/Swap';
 import CateTrade from '@screens/CateTrade/CateTrade';
+import CateSavedSwaps from '@screens/CateTrade/CateSavedSwaps';
+import CateSwapDetail from '@screens/CateTrade/CateSwapDetail';
 import Settings from '@screens/Settings';
 import {
   AddWallet,
@@ -131,9 +133,7 @@ const renderTabBar = (props: BottomTabBarProps) => <CustomTabBar {...props} />;
 function HomeTabs() {
   const { readOnly, server, walletChainName } = useContext(ContextAppLoaded);
   const swapService = useSwapService();
-  const catecash = walletChainName === ChainNameEnum.catecashDevnetChainName ||
-    walletChainName === ChainNameEnum.catecashTestnetChainName ||
-    walletChainName === ChainNameEnum.catecashMainnetChainName;
+  const catecash = walletChainName === ChainNameEnum.catecashMainnetChainName;
   return (
     <Tab.Navigator
       detachInactiveScreens={true}
@@ -150,6 +150,9 @@ function HomeTabs() {
       <Tab.Screen name={Route.Receive} component={Receive} />
       {!readOnly && server.kind === 'remote' && (catecash || !!swapService) && (
         <Tab.Screen name={Route.Swap} component={catecash ? CateTrade : Swap} />
+      )}
+      {catecash && !readOnly && (
+        <Tab.Screen name={Route.CateSavedSwaps} component={CateSavedSwaps} />
       )}
     </Tab.Navigator>
   );
@@ -269,6 +272,11 @@ export function WalletNavigator() {
           name={Route.SwapDetail}
           component={SwapDetail}
           options={PANEL}
+        />
+        <Stack.Screen
+          name={Route.CateSwapDetail}
+          component={CateSwapDetail}
+          options={MENU}
         />
         <Stack.Screen
           name={Route.SwapTransaction}

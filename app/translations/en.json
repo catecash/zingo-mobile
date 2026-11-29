@@ -247,7 +247,7 @@
     "local-test": "LOCAL TEST",
     "preview": "PREVIEW",
     "headline": "Catecash and Solana",
-    "description": "Use one app for CATE and a separate Solana account. The planned swap rate is 100 Catecoin for 1 CATE.",
+    "description": "Use one app for CATE and Catecoin on Solana. Offers use a fixed rate of 100 Catecoin per 1 CATE.",
     "sell": "Sell",
     "receive": "Receive",
     "mock-usdc": "Mock Catecoin",
@@ -282,7 +282,7 @@
     "fee-note": "A network fee is paid in SOL. This cannot be reversed.",
     "submitted": "Solana transaction submitted",
     "view-only": "A view-only Catecash wallet cannot sign Solana transactions.",
-    "swap-status": "The fixed-rate swap needs CATE lock and refund recovery before trading opens."
+    "swap-status": "Keep this wallet and its saved swap recovery records until each swap settles or refunds."
   },
   "rpc": {
     "deletewallet-error": "Error: Couldn't delete the current wallet."

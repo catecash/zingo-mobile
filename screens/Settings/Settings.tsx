@@ -69,6 +69,8 @@ import { createAlert } from '@app/services/createAlert';
 import { sendEmail } from '@app/services/sendEmail';
 import SaveSheet from '@ui/widgets/SaveSheet';
 import Switch from '@ui/primitives/Switch';
+import { solanaEnabled, setSolanaEnabled } from '@app/walletBackend/solanaPreference';
+import { solanaReceiveAddress } from '@app/walletBackend/solanaWallet';
 import { ChevronRight } from '@ui/primitives/Icons/Chevron';
 import { useBottomActionPad } from '@app/hooks/useBottomActionPad';
 import { useScrollEdges } from '@ui/widgets/ScrollEdges';
@@ -100,7 +102,9 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
     mixnetView,
     blockExplorer: blockExplorerContext,
     walletChainName,
+    walletId,
     readOnly,
+    seedBackedUp,
     setPrivacyOption,
     setBackgroundError,
     zingolibVersion,
@@ -142,6 +146,33 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
   const [biometrics, setBiometrics] = useState<boolean>(biometricsContext);
   const [blockExplorer, setBlockExplorer] =
     useState<BlockExplorerEnum>(blockExplorerContext);
+  const [solanaOn, setSolanaOn] = useState(false);
+  const [solanaBusy, setSolanaBusy] = useState(false);
+  const [solanaReady, setSolanaReady] = useState(false);
+  const [solanaError, setSolanaError] = useState('');
+
+  useEffect(() => {
+    if (walletChainName !== ChainNameEnum.catecashMainnetChainName || readOnly) return;
+    setSolanaReady(false);
+    solanaEnabled(walletId).then(value => {
+      setSolanaOn(value);
+      setSolanaReady(true);
+    }).catch(error => { setSolanaError(String(error)); setSolanaReady(true); });
+  }, [walletChainName, walletId, readOnly]);
+
+  const toggleSolana = async (next: boolean) => {
+    setSolanaBusy(true);
+    setSolanaError('');
+    try {
+      if (next) {
+        if (!seedBackedUp) throw new Error('Back up this wallet’s recovery phrase before enabling Solana.');
+        await solanaReceiveAddress();
+      }
+      await setSolanaEnabled(walletId, next);
+      setSolanaOn(next);
+    } catch (error) { setSolanaError(String(error)); }
+    finally { setSolanaBusy(false); }
+  };
 
   const [disabled, setDisabled] = useState<boolean>(false);
   const [disabledButton, setDisabledButton] = useState<boolean>(false);
@@ -637,6 +668,19 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
           {section(
             'settings.section-networkadvanced',
             <>
+              {walletChainName === ChainNameEnum.catecashMainnetChainName && !readOnly && (
+                <View style={rowStyle(true)}>
+                  <View style={{ flex: 1, paddingRight: space12 }}>
+                    <Text variant="bodyStrong">Solana account</Text>
+                    <Text variant="bodySmall" tone="muted">Uses this wallet’s recovery phrase for Catecoin swaps and Solana transfers. Saved immediately.</Text>
+                    {!!solanaError && <Text variant="bodySmall" tone="warning">{solanaError}</Text>}
+                  </View>
+                  <Switch testID="settings.solana" value={solanaOn}
+                    disabled={disabled || solanaBusy || !solanaReady}
+                    onValueChange={next => { toggleSolana(next); }}
+                    accessibilityLabel="Solana account" />
+                </View>
+              )}
               {/* Nym is no longer a choice: every transmission travels the
                   mixnet. The row is left as the way into the diagnostics,
                   and its green says the network is the one carrying the
@@ -646,7 +690,7 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
                   kind="row"
                   testID="settings.mixnet"
                   onPress={() => navigation.navigate(Route.MixnetDoctor)}
-                  style={rowStyle(true)}
+                  style={rowStyle(walletChainName !== ChainNameEnum.catecashMainnetChainName || readOnly)}
                 >
                   <Text variant="bodyStrong" color={colors.fgNym}>
                     {translate('settings.nym-network') as string}
@@ -670,7 +714,8 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
                       )
                     : blockExplorerSelectRef.current?.present()
                 }
-                style={rowStyle(mixnetView.kind !== 'transport')}
+                style={rowStyle(mixnetView.kind !== 'transport' &&
+                  (walletChainName !== ChainNameEnum.catecashMainnetChainName || readOnly))}
               >
                 <Text variant="bodyStrong">
                   {translate('settings.blockexplorer-title') as string}

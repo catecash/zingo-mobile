@@ -1,5 +1,7 @@
 # Zingo Android and iOS apps
 
+[Get started with Codex](CODEX.md): installation, credentials, launch, and monitoring.
+
 Zingo Mobile is a shielded Zcash light-client wallet for Android and iOS, built with React Native and powered by the [Zingolib](https://github.com/zingolabs/zingolib) Rust SDK.
 
 App Store: [https://apps.apple.com/app/zingo/id1668209531](https://apps.apple.com/app/zingo/id1668209531)

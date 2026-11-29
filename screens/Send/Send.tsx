@@ -99,6 +99,7 @@ import { PANEL_TOP } from '@ui/widgets/Header/Header';
 import { onTabScroll } from '@app/navigation/tabBarScroll';
 import { useScrollEdges } from '@ui/widgets/ScrollEdges';
 import { dismissOnDrag } from '@ui/primitives/keyboardDismiss';
+import SolanaTransfer from '@screens/CateTrade/SolanaTransfer';
 
 type SendProps = HomeTabScreenProps<'Send'>;
 
@@ -997,6 +998,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
                   paddingTop: space8,
                 }}
               >
+                {walletChainName === ChainNameEnum.catecashMainnetChainName && <SolanaTransfer />}
                 <RecipientField
                   text={addressText}
                   onChangeText={text =>

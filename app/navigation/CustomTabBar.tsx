@@ -26,6 +26,7 @@ import {
   SendTabIcon,
   SwapTabIcon,
 } from '@ui/primitives/Icons/TabIcons';
+import { TxPendingIcon } from '@ui/primitives/Icons/TxPendingIcon';
 import { expandTabBar, tabBarCompact } from './tabBarScroll';
 
 /** The 28 pt mark with this much above and below it, as dev's bar. */
@@ -91,6 +92,12 @@ function tabOf(routeName: string): {
     return {
       icon: paint => <SwapTabIcon size={ICON} {...paint} />,
       label: 'loadedapp.tab-swap',
+    };
+  }
+  if (routeName === Route.CateSavedSwaps) {
+    return {
+      icon: paint => <TxPendingIcon size={ICON} color={paint.color} />,
+      label: 'Saved swaps',
     };
   }
   return {
@@ -189,11 +196,7 @@ const Capsule = ({
   return <Animated.View pointerEvents="none" style={[styles.capsule, style]} />;
 };
 
-/**
- * The floating tab bar: Home, Send, Receive and Swap, each mark over its
- * name, with one capsule sliding to the selected tab. Scrolling a tab's
- * list down shrinks it; scrolling up or changing tab brings it back.
- */
+/** The floating tab bar follows the wallet's available home routes. */
 const CustomTabBar = ({
   state,
   navigation,
@@ -256,8 +259,9 @@ const CustomTabBar = ({
                 testID={`tab.${route.name.toLowerCase()}`}
                 routeName={route.name}
                 focused={focused}
-                label={translate(route.name === Route.Swap && walletChainName.startsWith('catecash-')
-                  ? 'cate-trade.title' : tabOf(route.name).label) as string}
+                label={route.name === Route.CateSavedSwaps ? 'Saved swaps' :
+                  translate(route.name === Route.Swap && walletChainName.startsWith('catecash-')
+                    ? 'cate-trade.title' : tabOf(route.name).label) as string}
                 onPress={() => press(route, focused)}
                 onLongPress={() =>
                   navigation.emit({ type: 'tabLongPress', target: route.key })

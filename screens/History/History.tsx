@@ -101,6 +101,7 @@ import { isCatecashApp } from '@app/utils/ZingoAppData';
 import { useScrollEdges } from '@ui/widgets/ScrollEdges';
 import { PANEL_TOP } from '@ui/widgets/Header/Header';
 import { ChevronUp } from '@ui/primitives/Icons/Chevron';
+import SolanaHomeBalances from '@screens/CateTrade/SolanaHomeBalances';
 
 const ViewTypes = {
   MONTH: 0,
@@ -914,6 +915,7 @@ const History: React.FunctionComponent<HistoryProps> = () => {
             onUsdRowLayout={setUsdRowH}
             noPriceRow
           />
+          {server.chainName === ChainNameEnum.catecashMainnetChainName && <SolanaHomeBalances />}
         </View>
         <NoticeStack notices={notices} onHeight={setBannerH} />
       </View>

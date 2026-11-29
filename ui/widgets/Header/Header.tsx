@@ -164,7 +164,8 @@ const Header: React.FunctionComponent<HeaderProps> = ({
     route.name === Route.History ||
     route.name === Route.Send ||
     route.name === Route.Receive ||
-    route.name === Route.Swap;
+    route.name === Route.Swap ||
+    route.name === Route.CateSavedSwaps;
   // The panel lives in the home: from a pushed screen the button pops back
   // to it and shows the panel there.
   const toggleMenuDrawer = () => {

@@ -39,7 +39,7 @@ export type SolanaAsset = 'SOL' | 'Catecoin';
 etc.sha512Sync = (...parts) => sha512(concatBytes(...parts));
 const encoder = new TextEncoder();
 
-function ensureNativeDigest() {
+export function ensureNativeDigest() {
   if ('isSecureContext' in globalThis) return;
   Object.defineProperty(globalThis, 'isSecureContext', { value: true, configurable: true });
   const digest = async (algorithm: string, input: ArrayBuffer) => {
@@ -69,7 +69,7 @@ function keyFromPhrase(phrase: string): Uint8Array {
   return key;
 }
 
-async function currentSigner(): Promise<TransactionPartialSigner> {
+export async function currentSigner(): Promise<TransactionPartialSigner> {
   const wallet = await fetchWallet(false);
   if (!wallet?.seed) throw new Error('The Catecash recovery phrase is unavailable.');
   const key = keyFromPhrase(wallet.seed);
@@ -80,7 +80,7 @@ async function currentSigner(): Promise<TransactionPartialSigner> {
   } };
 }
 
-async function rpc(cluster: SolanaCluster, method: string, params: unknown[]): Promise<unknown> {
+export async function rpc(cluster: SolanaCluster, method: string, params: unknown[]): Promise<unknown> {
   const response = await fetch(clusters[cluster].rpc, { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
   if (!response.ok) throw new Error(`Solana RPC returned HTTP ${response.status}.`);
@@ -89,7 +89,7 @@ async function rpc(cluster: SolanaCluster, method: string, params: unknown[]): P
   return body.result;
 }
 
-async function verifyCluster(cluster: SolanaCluster) {
+export async function verifyCluster(cluster: SolanaCluster) {
   if (await rpc(cluster, 'getGenesisHash', []) !== clusters[cluster].genesis) throw new Error('Solana RPC returned the wrong network.');
 }
 

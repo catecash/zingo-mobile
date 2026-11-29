@@ -1260,6 +1260,41 @@ class RPCModule internal constructor(private val reactContext: ReactApplicationC
     }
 
     @ReactMethod
+    fun catecashSwapPublicKey(address: String, promise: Promise) {
+        FfiOutcome.settling(promise, "catecash_swap_public_key") {
+            uniffi.zingo.catecashSwapPublicKey(address)
+        }
+    }
+
+    @ReactMethod
+    fun catecashSwapPrepare(address: String, request: String, promise: Promise) {
+        FfiOutcome.settling(promise, "catecash_swap_prepare") {
+            uniffi.zingo.catecashSwapPrepare(address, request)
+        }
+    }
+
+    @ReactMethod
+    fun catecashSwapClaim(address: String, request: String, promise: Promise) {
+        FfiOutcome.settling(promise, "catecash_swap_claim") {
+            uniffi.zingo.catecashSwapClaim(address, request)
+        }
+    }
+
+    @ReactMethod
+    fun catecashSwapLock(request: String, promise: Promise) {
+        FfiOutcome.settling(promise, "catecash_swap_lock") {
+            uniffi.zingo.catecashSwapLock(request)
+        }
+    }
+
+    @ReactMethod
+    fun catecashSwapSecret(promise: Promise) {
+        FfiOutcome.settling(promise, "catecash_swap_secret") {
+            uniffi.zingo.catecashSwapSecret()
+        }
+    }
+
+    @ReactMethod
     fun reserveRefundAddressProcess(promise: Promise) {
         FfiOutcome.settling(promise, "reserve_refund_address") {
             uniffi.zingo.initLogging()

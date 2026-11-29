@@ -63,6 +63,7 @@ export type HomeTabParamList = {
   [Route.Send]: undefined;
   [Route.Receive]: undefined;
   [Route.Swap]: { prefill?: SwapPrefillType } | undefined;
+  [Route.CateSavedSwaps]: undefined;
 };
 
 // What the loading section hands the wallet section when a wallet opens.
@@ -112,6 +113,8 @@ export type AppDrawerParamList = {
   [Route.Send]: undefined;
   [Route.Receive]: undefined;
   [Route.Swap]: { prefill?: SwapPrefillType } | undefined;
+  [Route.CateSavedSwaps]: undefined;
+  [Route.CateSwapDetail]: { orderAddress: string };
   [Route.Messages]: undefined;
   [Route.Settings]: undefined;
   // `walletId`: the wallet whose server changes; none is the open one.
