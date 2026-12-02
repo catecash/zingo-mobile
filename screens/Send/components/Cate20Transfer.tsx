@@ -1,0 +1,153 @@
+import React, { useCallback, useContext, useMemo, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AddressKindEnum } from '@app/AppState';
+import { ContextAppLoaded } from '@app/context';
+import { space8, space16, space20, useTheme } from '@app/theme';
+import { cate20Accounts, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
+import Button from '@ui/primitives/Button';
+import Card from '@ui/widgets/Card';
+import Text from '@ui/primitives/Text';
+import TextField from '@ui/primitives/TextField';
+
+type Pending = { source: string; nonce: string; txid: string };
+
+export default function Cate20Transfer() {
+  const { addresses, readOnly, sendCate20Transfer, translate, walletId } = useContext(ContextAppLoaded);
+  const { colors } = useTheme();
+  const owners = useMemo(() => addresses?.filter(address => address.addressKind === AddressKindEnum.t)
+    .map(address => address.address) ?? [], [addresses]);
+  const [accounts, setAccounts] = useState<Cate20Account[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [ticker, setTicker] = useState('');
+  const [source, setSource] = useState('');
+  const [recipient, setRecipient] = useState('');
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [pending, setPending] = useState<Pending | undefined>();
+  const pendingKey = `cate20.pending.${walletId}`;
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setStatus('loading');
+    Promise.all([cate20Accounts(owners), AsyncStorage.getItem(pendingKey)])
+      .then(async ([next, saved]) => {
+        if (!active) return;
+        setAccounts(next);
+        setStatus('ready');
+        if (saved) {
+          const held: Pending = JSON.parse(saved);
+          const owner = next.find(account => account.address === held.source);
+          if (owner && BigInt(owner.nextNonce) > BigInt(held.nonce)) {
+            await AsyncStorage.removeItem(pendingKey);
+            if (active) setPending(undefined);
+          } else if (active) setPending(held);
+        }
+      }).catch(() => { if (active) setStatus('error'); });
+    return () => { active = false; };
+  }, [owners, pendingKey]));
+
+  const tickers = [...new Set(accounts.flatMap(account => account.tokens.map(token => token.ticker)))];
+  const selectedTicker = tickers.includes(ticker) ? ticker : tickers[0];
+  const sources = accounts.filter(account => account.tokens.some(token => token.ticker === selectedTicker));
+  const selectedAccount = sources.find(account => account.address === source) ?? sources[0];
+  const token = selectedAccount?.tokens.find(entry => entry.ticker === selectedTicker);
+  const units = token ? parseTokenAmount(amount.trim(), token.decimals) : undefined;
+  const available = token ? BigInt(token.amount) : 0n;
+  const blocked = !!pending && pending.source === selectedAccount?.address;
+  const canReview = !!selectedAccount && !!token && !!units && units <= available &&
+    !!recipient.trim() && recipient.trim() !== selectedAccount.address && !readOnly && !busy && !blocked;
+
+  const submit = async () => {
+    if (!selectedAccount || !token || !units) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const sent = await sendCate20Transfer({
+        source: selectedAccount.address, ticker: token.ticker,
+        amount: String(units), nonce: selectedAccount.nextNonce,
+        recipient: recipient.trim(),
+      });
+      if (sent.kind === 'error') {
+        setMessage(translate(sent.errorKey) as string);
+        return;
+      }
+      const held = { source: selectedAccount.address, nonce: selectedAccount.nextNonce,
+        txid: sent.receipt };
+      setPending(held);
+      await AsyncStorage.setItem(pendingKey, JSON.stringify(held));
+      setRecipient('');
+      setAmount('');
+      setMessage(`Sent. Transaction ${sent.receipt}. Wait for confirmation.`);
+    } catch (cause) {
+      setMessage(String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirm = () => Alert.alert(
+    `Send ${selectedTicker.toUpperCase()}`,
+    `${amount.trim()} ${selectedTicker.toUpperCase()}\nTo: ${recipient.trim()}\nA CATE network fee will be paid from ${selectedAccount?.address}.`,
+    [{ text: 'Cancel', style: 'cancel' }, { text: 'Send', onPress: () => { submit(); } }],
+  );
+
+  return (
+    <View style={styles.form}>
+      {status === 'loading' && <Text variant="bodySmall">Loading Devnet tokens…</Text>}
+      {status === 'error' && <Text variant="bodySmall" tone="warning">Token balances are unavailable.</Text>}
+      {status === 'ready' && tickers.length === 0 &&
+        <Text variant="bodySmall">This wallet has no Devnet tokens.</Text>}
+      {status === 'ready' && tickers.length > 0 && <>
+        <View style={styles.choices}>
+          <Text variant="bodySmall" tone="muted">Token</Text>
+          {tickers.map(entry => <Card key={entry} onPress={() => { setTicker(entry); setSource(''); }}>
+            <Text variant="bodyStrong" style={{ color: entry === selectedTicker
+              ? colors.fgAccent : colors.fgDefault }}>{entry.toUpperCase()}</Text>
+          </Card>)}
+        </View>
+        <Text variant="bodySmall" tone="muted">From</Text>
+        {sources.map(account => {
+          const balance = account.tokens.find(entry => entry.ticker === selectedTicker);
+          return <Card key={account.address} onPress={() => setSource(account.address)}>
+            <Text variant="bodyStrong" style={{ color: account.address === selectedAccount?.address
+              ? colors.fgAccent : colors.fgDefault }}>{account.address}</Text>
+            {balance && <Text variant="bodySmall" tone="muted">
+              {formatTokenAmount(balance.amount, balance.decimals)} {selectedTicker.toUpperCase()}
+            </Text>}
+          </Card>;
+        })}
+        <TextField label="To" placeholder="Catecash Devnet transparent address"
+          value={recipient} onChangeText={setRecipient} mono autoCapitalize="none"
+          autoCorrect={false} testID="send.cate20.recipient" />
+        {recipient.trim() === selectedAccount?.address &&
+          <Text variant="bodySmall" tone="warning">Choose a different recipient address.</Text>}
+        <TextField label="Amount" value={amount} onChangeText={setAmount}
+          keyboardType="decimal-pad"
+          helper={token ? `Available ${formatTokenAmount(token.amount, token.decimals)} ${selectedTicker.toUpperCase()}` : undefined}
+          testID="send.cate20.amount" />
+        {amount.length > 0 && (!units || units > available) &&
+          <Text variant="bodySmall" tone="warning">Enter an amount within the available balance.</Text>}
+        <Text variant="bodySmall" tone="muted">
+          The source address needs confirmed transparent CATE for the network fee.
+        </Text>
+        {blocked && <Text variant="bodySmall" tone="warning">
+          Transaction {pending.txid} is waiting for the token indexer. Reopen Send after confirmation.
+        </Text>}
+        {!!message && <Text variant="bodySmall" tone="warning">{message}</Text>}
+        <View style={styles.action}>
+          <Button variant="primary" title={`Review ${selectedTicker.toUpperCase()} send`}
+            onPress={confirm} disabled={!canReview} busy={busy} testID="send.cate20.review" />
+        </View>
+      </>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  form: { gap: space16 },
+  choices: { gap: space8 },
+  action: { marginTop: space8, marginBottom: space20 },
+});

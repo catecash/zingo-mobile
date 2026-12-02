@@ -108,6 +108,9 @@ type SendProps = HomeTabScreenProps<'Send'>;
 const SolanaTransfer = React.lazy(
   () => import('@screens/CateTrade/SolanaTransfer'),
 );
+const Cate20Transfer = React.lazy(
+  () => import('./components/Cate20Transfer'),
+);
 
 const Send: React.FunctionComponent<SendProps> = () => {
   const { edges, fades } = useScrollEdges({
@@ -153,9 +156,13 @@ const Send: React.FunctionComponent<SendProps> = () => {
     walletChainName === ChainNameEnum.catecashMainnetChainName;
   const mainnetCatecash =
     walletChainName === ChainNameEnum.catecashMainnetChainName;
+  const devnetCatecash =
+    walletChainName === ChainNameEnum.catecashDevnetChainName;
+  const chooseAsset = mainnetCatecash || devnetCatecash;
   const [sendAsset, setSendAsset] = useState<
-    'CATE' | 'SOL' | 'Catecoin' | undefined
+    'CATE' | 'SOL' | 'Catecoin' | 'Tokens' | undefined
   >();
+  useEffect(() => setSendAsset(undefined), [walletChainName]);
   const showFiat = fiatEligible(server, server.chainName);
   const quote = fiatQuote(zecPrice, server, server.chainName);
 
@@ -243,7 +250,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
   const sendHeader = (
     <TitleBar
       title={
-        sendAsset ? `Send ${sendAsset}` : (translate('send.title') as string)
+        sendAsset ? `Send ${sendAsset.toLowerCase() === 'tokens' ? 'tokens' : sendAsset}` : (translate('send.title') as string)
       }
     />
   );
@@ -1018,7 +1025,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
                   paddingTop: space8,
                 }}
               >
-                {mainnetCatecash && sendAsset && (
+                {chooseAsset && sendAsset && (
                   <Button
                     variant="text"
                     title="Change asset"
@@ -1029,12 +1036,12 @@ const Send: React.FunctionComponent<SendProps> = () => {
                     testID="send.change-asset"
                   />
                 )}
-                {mainnetCatecash && !sendAsset ? (
+                {chooseAsset && !sendAsset ? (
                   <View style={{ gap: space16 }}>
                     <Text variant="bodySmall" tone="muted">
                       Choose the asset to send.
                     </Text>
-                    {(['CATE', 'Catecoin', 'SOL'] as const).map(asset => (
+                    {(mainnetCatecash ? ['CATE', 'Catecoin', 'SOL'] as const : ['CATE', 'Tokens'] as const).map(asset => (
                       <Card
                         key={asset}
                         onPress={() => setSendAsset(asset)}
@@ -1043,13 +1050,13 @@ const Send: React.FunctionComponent<SendProps> = () => {
                         <Text variant="bodyStrong">{asset}</Text>
                         <Text variant="bodySmall" tone="muted">
                           {asset === 'CATE'
-                            ? 'Catecash Mainnet'
-                            : 'Solana Mainnet'}
+                            ? `Catecash ${mainnetCatecash ? 'Mainnet' : 'Devnet'}`
+                            : asset === 'Tokens' ? 'Catecash Devnet' : 'Solana Mainnet'}
                         </Text>
                       </Card>
                     ))}
                   </View>
-                ) : mainnetCatecash && sendAsset && sendAsset !== 'CATE' ? (
+                ) : mainnetCatecash && (sendAsset === 'SOL' || sendAsset === 'Catecoin') ? (
                   <React.Suspense
                     fallback={
                       <Text variant="bodySmall" tone="muted">
@@ -1058,6 +1065,10 @@ const Send: React.FunctionComponent<SendProps> = () => {
                     }
                   >
                     <SolanaTransfer asset={sendAsset} />
+                  </React.Suspense>
+                ) : devnetCatecash && sendAsset === 'Tokens' ? (
+                  <React.Suspense fallback={<Text variant="bodySmall" tone="muted">Loading tokens…</Text>}>
+                    <Cate20Transfer />
                   </React.Suspense>
                 ) : (
                   <>
