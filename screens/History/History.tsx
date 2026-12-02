@@ -102,6 +102,7 @@ import { useScrollEdges } from '@ui/widgets/ScrollEdges';
 import { PANEL_TOP } from '@ui/widgets/Header/Header';
 import { ChevronUp } from '@ui/primitives/Icons/Chevron';
 import SolanaHomeBalances from '@screens/CateTrade/SolanaHomeBalances';
+import Cate20Balances from './components/Cate20Balances';
 
 const ViewTypes = {
   MONTH: 0,
@@ -916,6 +917,7 @@ const History: React.FunctionComponent<HistoryProps> = () => {
             noPriceRow
           />
           {server.chainName === ChainNameEnum.catecashMainnetChainName && <SolanaHomeBalances />}
+          {server.chainName === ChainNameEnum.catecashDevnetChainName && <Cate20Balances />}
         </View>
         <NoticeStack notices={notices} onHeight={setBannerH} />
       </View>

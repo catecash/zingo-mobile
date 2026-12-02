@@ -74,6 +74,9 @@ wallet flow with that network preselected. The public defaults are
 reported by a custom server before saving it. Catecash wallets display
 balances in **CATE**. Mainnet transaction links use
 `https://scan.catecash.com`; Testnet links use `https://scan-testnet.catecash.com`.
+The Devnet home screen reads CATE-20 balances from
+`https://scan-devnet.catecash.com/api/tokens/ADDRESS` for the wallet's
+transparent receive addresses.
 
 The Catecash iOS build stages the sibling fork and checks the XCFramework and
 Swift binding hashes in `binding-layer.json` before compilation. The upstream
