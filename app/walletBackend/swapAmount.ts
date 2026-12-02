@@ -1,5 +1,5 @@
 export const MIN_OFFER_ATOMS = 1_000_000n;
-export const MAX_OFFER_ATOMS = 1_000_000_000_000n;
+export const MAX_OFFER_ATOMS = 20_000_000_000_000n;
 
 export function validOfferAtoms(atoms: bigint): boolean {
   return atoms >= MIN_OFFER_ATOMS && atoms <= MAX_OFFER_ATOMS;

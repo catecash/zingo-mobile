@@ -25,6 +25,7 @@ import BottomSheet, { BottomSheetModal } from '@gorhom/bottom-sheet';
 import NewAddress from './components/NewAddress';
 import VerifyAddress from './components/VerifyAddress';
 import AddressCard from './components/AddressCard';
+import SolanaAddressCard from './components/SolanaAddressCard';
 import NewAddressTag, {
   newAddressTagTitleKey,
 } from '@ui/widgets/NewAddressTag';
@@ -42,6 +43,7 @@ import { PANEL_TOP } from '@ui/widgets/Header/Header';
 import { useReceiveSelection } from './useReceiveSelection';
 import { useSwapAddresses } from './useSwapAddresses';
 import { useCompact } from '@app/hooks/useCompact';
+import { useSolanaReceiveAddress } from '@app/hooks/useSolanaReceiveAddress';
 
 type ReceiveProps = HomeTabScreenProps<'Receive'>;
 
@@ -105,6 +107,8 @@ const Receive: React.FunctionComponent<ReceiveProps> = () => {
     swapAddressSet,
   );
   useResult('receive.pick', setSelected);
+  const { enabled: solanaEnabled, address: solanaAddress } = useSolanaReceiveAddress();
+  const solanaSelected = solanaEnabled && !!solanaAddress && selected === solanaAddress;
 
   const current = all.find(a => a.address === selected) ?? all[0];
   const tag = current
@@ -166,9 +170,9 @@ const Receive: React.FunctionComponent<ReceiveProps> = () => {
         testID: 'receive.addresses',
         accessibilityLabel: t('receive.your-addresses'),
         onPress: () =>
-          navigation.navigate(Route.AddressList, { current: current?.address }),
+          navigation.navigate(Route.AddressList, { current: solanaSelected ? solanaAddress : current?.address }),
       }}
-      right={{
+      right={solanaSelected ? undefined : {
         icon: PlusIcon,
         testID: 'receive.new',
         accessibilityLabel: t('receive.new-title'),
@@ -228,7 +232,9 @@ const Receive: React.FunctionComponent<ReceiveProps> = () => {
                 paddingBottom: 100,
               }}
             >
-              {!!addresses && !!defaultUnifiedAddress && current ? (
+              {solanaSelected ? (
+                <SolanaAddressCard address={solanaAddress} />
+              ) : !!addresses && !!defaultUnifiedAddress && current ? (
                 <AddressCard
                   address={current}
                   tag={tag}

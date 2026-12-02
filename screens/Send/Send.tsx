@@ -99,9 +99,15 @@ import { PANEL_TOP } from '@ui/widgets/Header/Header';
 import { onTabScroll } from '@app/navigation/tabBarScroll';
 import { useScrollEdges } from '@ui/widgets/ScrollEdges';
 import { dismissOnDrag } from '@ui/primitives/keyboardDismiss';
-import SolanaTransfer from '@screens/CateTrade/SolanaTransfer';
+import Card from '@ui/widgets/Card';
+import Clipboard from '@react-native-clipboard/clipboard';
+import { sendReport } from './sendReport';
+import { readSendDiagnosticSnapshot } from '@app/walletBackend/utils/sendDiagnosticSnapshot';
 
 type SendProps = HomeTabScreenProps<'Send'>;
+const SolanaTransfer = React.lazy(
+  () => import('@screens/CateTrade/SolanaTransfer'),
+);
 
 const Send: React.FunctionComponent<SendProps> = () => {
   const { edges, fades } = useScrollEdges({
@@ -137,12 +143,19 @@ const Send: React.FunctionComponent<SendProps> = () => {
     setPrivacyOption,
     mixnetView,
     sendPermitNow,
+    syncingStatus,
+    birthday,
   } = context;
   const { colors } = useTheme();
   const catecash =
     walletChainName === ChainNameEnum.catecashDevnetChainName ||
     walletChainName === ChainNameEnum.catecashTestnetChainName ||
     walletChainName === ChainNameEnum.catecashMainnetChainName;
+  const mainnetCatecash =
+    walletChainName === ChainNameEnum.catecashMainnetChainName;
+  const [sendAsset, setSendAsset] = useState<
+    'CATE' | 'SOL' | 'Catecoin' | undefined
+  >();
   const showFiat = fiatEligible(server, server.chainName);
   const quote = fiatQuote(zecPrice, server, server.chainName);
 
@@ -169,6 +182,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
   const [proposeSendLastError, setProposeSendLastError] = useState<string>('');
   const [spendableBalanceLastError, setSpendableBalanceLastError] =
     useState<string>('');
+  const [reportBusy, setReportBusy] = useState(false);
   const keyboardVisible = useKeyboardState(state => state.isVisible);
   const [contentHeight, setContentHeight] = useState<number>(0);
   const [addressText, setAddressText] = useState<string>(
@@ -226,7 +240,13 @@ const Send: React.FunctionComponent<SendProps> = () => {
     [containerH],
   );
 
-  const sendHeader = <TitleBar title={translate('send.title') as string} />;
+  const sendHeader = (
+    <TitleBar
+      title={
+        sendAsset ? `Send ${sendAsset}` : (translate('send.title') as string)
+      }
+    />
+  );
 
   const defaultValueFee = (): void => {
     setFee(0);
@@ -998,325 +1018,423 @@ const Send: React.FunctionComponent<SendProps> = () => {
                   paddingTop: space8,
                 }}
               >
-                {walletChainName === ChainNameEnum.catecashMainnetChainName && <SolanaTransfer />}
-                <RecipientField
-                  text={addressText}
-                  onChangeText={text =>
-                    updateToField(text, null, null, null, null)
-                  }
-                  onClear={() => updateToField('', null, null, null, null)}
-                  valid={validAddress}
-                  focused={focusedField === 'address'}
-                  onFocus={() => setFocusedField('address')}
-                  onBlur={() => setFocusedField('none')}
-                  contact={recipientContact}
-                  matches={contactMatches}
-                  onPickContact={entry =>
-                    updateToField(entry.address, null, null, null, null)
-                  }
-                  onOpenBook={openBook}
-                  onScan={setQrcodeModalShow}
-                  scanRef={scanButton}
-                  onSaveContact={() =>
-                    launchAddTagModal(addressText, undefined, undefined)
-                  }
-                  busy={updatingToField}
-                />
-
-                <AmountCard
-                  value={inputZec ? amountText : amountCurrencyText}
-                  onChangeText={text => {
-                    // typing an amount drops the MAX intent
-                    sendAllRef.current = false;
-                    if (inputZec) {
-                      updateToField(
-                        null,
-                        text.substring(0, 20),
-                        null,
-                        null,
-                        null,
-                      );
-                    } else {
-                      updateToField(
-                        null,
-                        null,
-                        text.substring(0, 15),
-                        null,
-                        null,
-                      );
-                    }
-                  }}
-                  unit={inputZec ? info.currencyName : 'USD'}
-                  onToggleUnit={
-                    showFiat && quote.kind !== 'none'
-                      ? () => {
-                          if (inputZec && !amountCurrencyText) {
-                            setAmountCurrencyText(
-                              toFiatText(amountText, zecPrice.zecPrice),
-                            );
-                          }
-                          setInputZec(!inputZec);
-                        }
-                      : undefined
-                  }
-                  converted={
-                    inputZec
-                      ? quote.kind === 'quote'
-                        ? `≈ ${formatUsd(
-                            (Utils.parseStringLocaleToNumberFloat(amountText) ||
-                              0) * quote.price,
-                          )}`
-                        : ''
-                      : `≈ ${formatAmount(
-                          Utils.parseStringLocaleToNumberFloat(amountText) || 0,
-                        )} ${info.currencyName}`
-                  }
-                  available={`${formatAmount(maxAmount)} ${info.currencyName}`}
-                  availableError={spendableError}
-                  onMax={() => {
-                    if (spendableBalanceLastError || proposeSendLastError) {
-                      sendErrorSheetRef.current?.present();
-                      return;
-                    }
-                    if (maxAmount <= 0) {
-                      return;
-                    }
-                    const maxStr = toAmountInput(maxAmount);
-                    sendAllRef.current = true;
-                    updateToField(null, maxStr, null, null, null);
-                    calculateFeeWithPropose(
-                      maxStr,
-                      addressText,
-                      memoText,
-                      includeUAMemoBoolean,
-                    );
-                  }}
-                  fee={
-                    fee > 0 ? `${formatAmount(fee)} ${info.currencyName}` : ''
-                  }
-                  invalid={validAmount < 0}
-                  focused={focusedField === 'amount'}
-                  onFocus={() => setFocusedField('amount')}
-                  onBlur={() => setFocusedField('none')}
-                />
-                {validAmount < 0 && (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: space8,
-                      marginTop: space8,
+                {mainnetCatecash && sendAsset && (
+                  <Button
+                    variant="text"
+                    title="Change asset"
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setSendAsset(undefined);
                     }}
-                  >
-                    <InfoIcon size={iconSizeSm} color={colors.fgDanger} />
-                    <Text
-                      testID="send.amount.error"
-                      variant="bodySmall"
-                      tone="danger"
-                      style={{ flexShrink: 1 }}
-                    >
-                      {validAmount === -1
-                        ? (translate('send.amount-zero') as string)
-                        : confirmingAmount > 0
-                          ? (translate('send.amount-confirming') as string)
-                              .replace(
-                                '{confirming}',
-                                `${formatAmount(confirmingAmount)} ${info.currencyName}`,
-                              )
-                              .replace(
-                                '{max}',
-                                `${formatAmount(maxAmount)} ${info.currencyName}`,
-                              )
-                          : (translate('send.amount-over') as string)}
-                    </Text>
-                  </View>
+                    testID="send.change-asset"
+                  />
                 )}
-
-                {memoEnabled === true &&
-                  (memoOpen || !!memoText ? (
-                    <View style={{ marginTop: space16 }}>
-                      <TextField
-                        testID="send.memo-field"
-                        label={translate('send.memo') as string}
-                        labelRight={
-                          <Text variant="caption" tone="muted">
-                            {translate('send.memo-private') as string}
-                          </Text>
-                        }
-                        accessibilityLabel={
-                          translate('send.memo-acc') as string
-                        }
-                        placeholder={
-                          translate('send.memo-placeholder') as string
-                        }
-                        multiline
-                        value={memoText}
-                        error={
-                          memoTooLong
-                            ? (translate('send.memo-count') as string)
-                                .replace('{n}', String(memoBytes))
-                                .replace(
-                                  '{max}',
-                                  String(GlobalConst.memoMaxLength),
-                                )
-                            : undefined
-                        }
-                        footer={
-                          <Text
-                            testID="send.memo-count"
-                            variant="caption"
-                            tone="muted"
-                            style={{ textAlign: 'right' }}
-                          >
-                            {(translate('send.memo-count') as string)
-                              .replace('{n}', String(memoBytes))
-                              .replace(
-                                '{max}',
-                                String(GlobalConst.memoMaxLength),
-                              )}
-                          </Text>
-                        }
-                        onChangeText={(text: string) => {
-                          updateToField(
-                            null,
-                            !amountText && !!text ? '0' : null,
-                            null,
-                            text,
-                            null,
-                          );
-                        }}
-                        onEndEditing={(
-                          e: NativeSyntheticEvent<TextInputEndEditingEventData>,
-                        ) => {
-                          updateToField(
-                            null,
-                            !amountText && !!e.nativeEvent.text ? '0' : null,
-                            null,
-                            e.nativeEvent.text,
-                            null,
-                          );
-                          calculateFeeWithPropose(
-                            amountText,
-                            addressText,
-                            e.nativeEvent.text,
-                            includeUAMemoBoolean,
-                          );
-                        }}
-                        maxLines={4}
-                        maxLength={GlobalConst.memoMaxLength}
-                        onBlur={() => setFocusedField('none')}
-                        onFocus={() => {
-                          setFocusedField('memo');
-                          if (keyboardVisible) {
-                            scrollToEnd();
-                          } else {
-                            setTimeout(() => scrollToEnd(), 1000);
-                          }
-                        }}
-                        trailing={
-                          memoText ? (
-                            <FieldAction
-                              icon={XIcon}
-                              label={translate('clear') as string}
-                              onPress={() =>
-                                updateToField(null, null, null, '', null)
-                              }
-                            />
-                          ) : undefined
-                        }
-                      />
-                    </View>
-                  ) : (
-                    <View
-                      style={{ marginTop: space16, alignItems: 'flex-start' }}
-                    >
-                      <Button
-                        testID="send.memo-open"
-                        variant="text"
-                        size="small"
-                        inline
-                        icon={PlusIcon}
-                        title={translate('send.memo-add') as string}
-                        onPress={() => setMemoOpen(true)}
-                      />
-                    </View>
-                  ))}
-
-                {/* The button waits while the mixnet cannot carry a send, and says
-                  why and what the transport is doing. */}
-                {mixnetView.kind === 'transport' && mixnetView.sendBlocked && (
-                  <View
-                    testID="send.mixnet-blocked"
-                    style={{
-                      alignItems: 'center',
-                      rowGap: space4,
-                      marginTop: space16,
-                    }}
-                  >
-                    <Text
-                      variant="bodySmall"
-                      tone="muted"
-                      style={{ textAlign: 'center' }}
-                    >
-                      {translate('send.nym-blocked') as string}
+                {mainnetCatecash && !sendAsset ? (
+                  <View style={{ gap: space16 }}>
+                    <Text variant="bodySmall" tone="muted">
+                      Choose the asset to send.
                     </Text>
-                    <Text
-                      variant="body"
-                      style={{ textAlign: 'center', fontWeight: '500' }}
-                    >
-                      {translate(shownStatusKey(mixnetView)) as string}
-                    </Text>
+                    {(['CATE', 'Catecoin', 'SOL'] as const).map(asset => (
+                      <Card
+                        key={asset}
+                        onPress={() => setSendAsset(asset)}
+                        testID={`send.asset.${asset}`}
+                      >
+                        <Text variant="bodyStrong">{asset}</Text>
+                        <Text variant="bodySmall" tone="muted">
+                          {asset === 'CATE'
+                            ? 'Catecash Mainnet'
+                            : 'Solana Mainnet'}
+                        </Text>
+                      </Card>
+                    ))}
                   </View>
-                )}
-                <View style={{ marginTop: space16, marginBottom: space20 }}>
-                  {showCalcError ? (
-                    <Button
-                      variant="text"
-                      icon={InfoIcon}
-                      title={translate('send.calc-error') as string}
-                      onPress={() => sendErrorSheetRef.current?.present()}
-                      testID="send.calc-error"
-                    />
-                  ) : (
-                    <Button
-                      testID={
-                        sendButtonEnabled
-                          ? 'send.button'
-                          : 'send.button-disabled'
+                ) : mainnetCatecash && sendAsset && sendAsset !== 'CATE' ? (
+                  <React.Suspense
+                    fallback={
+                      <Text variant="bodySmall" tone="muted">
+                        Loading Solana account…
+                      </Text>
+                    }
+                  >
+                    <SolanaTransfer asset={sendAsset} />
+                  </React.Suspense>
+                ) : (
+                  <>
+                    <RecipientField
+                      text={addressText}
+                      onChangeText={text =>
+                        updateToField(text, null, null, null, null)
                       }
-                      variant="primary"
-                      title={translate('send.review') as string}
-                      disabled={!sendButtonEnabled}
-                      onPress={async () => {
-                        setSendButtonEnabled(false);
-                        updateToField(null, null, null, memoText, null);
-                        if (!netInfo.isConnected || server.kind === 'offline') {
-                          addLastSnackbar(
-                            translate('loadedapp.connection-error') as string,
+                      onClear={() => updateToField('', null, null, null, null)}
+                      valid={validAddress}
+                      focused={focusedField === 'address'}
+                      onFocus={() => setFocusedField('address')}
+                      onBlur={() => setFocusedField('none')}
+                      contact={recipientContact}
+                      matches={contactMatches}
+                      onPickContact={entry =>
+                        updateToField(entry.address, null, null, null, null)
+                      }
+                      onOpenBook={openBook}
+                      onScan={setQrcodeModalShow}
+                      scanRef={scanButton}
+                      onSaveContact={() =>
+                        launchAddTagModal(addressText, undefined, undefined)
+                      }
+                      busy={updatingToField}
+                    />
+
+                    <AmountCard
+                      value={inputZec ? amountText : amountCurrencyText}
+                      onChangeText={text => {
+                        // typing an amount drops the MAX intent
+                        sendAllRef.current = false;
+                        if (inputZec) {
+                          updateToField(
+                            null,
+                            text.substring(0, 20),
+                            null,
+                            null,
+                            null,
                           );
+                        } else {
+                          updateToField(
+                            null,
+                            null,
+                            text.substring(0, 15),
+                            null,
+                            null,
+                          );
+                        }
+                      }}
+                      unit={inputZec ? info.currencyName : 'USD'}
+                      onToggleUnit={
+                        showFiat && quote.kind !== 'none'
+                          ? () => {
+                              if (inputZec && !amountCurrencyText) {
+                                setAmountCurrencyText(
+                                  toFiatText(amountText, zecPrice.zecPrice),
+                                );
+                              }
+                              setInputZec(!inputZec);
+                            }
+                          : undefined
+                      }
+                      converted={
+                        inputZec
+                          ? quote.kind === 'quote'
+                            ? `≈ ${formatUsd(
+                                (Utils.parseStringLocaleToNumberFloat(
+                                  amountText,
+                                ) || 0) * quote.price,
+                              )}`
+                            : ''
+                          : `≈ ${formatAmount(
+                              Utils.parseStringLocaleToNumberFloat(
+                                amountText,
+                              ) || 0,
+                            )} ${info.currencyName}`
+                      }
+                      available={`${formatAmount(maxAmount)} ${info.currencyName}`}
+                      availableError={spendableError}
+                      onMax={() => {
+                        if (spendableBalanceLastError || proposeSendLastError) {
+                          sendErrorSheetRef.current?.present();
                           return;
                         }
-                        if (
-                          validAmount === 1 &&
-                          amountText &&
-                          isSendAllAmount(amountText)
-                        ) {
-                          addLastSnackbar(
-                            `${translate('send.sendall-message') as string}`,
-                          );
+                        if (maxAmount <= 0) {
+                          return;
                         }
-                        // A transparent address carries no memo.
-                        if (!memoEnabled) {
-                          setMemoText('');
-                          updateToField(null, null, null, '', false);
-                        }
-                        setConfirmModalShow();
-                        Keyboard.dismiss();
-                        setSendButtonEnabled(true);
+                        const maxStr = toAmountInput(maxAmount);
+                        sendAllRef.current = true;
+                        updateToField(null, maxStr, null, null, null);
+                        calculateFeeWithPropose(
+                          maxStr,
+                          addressText,
+                          memoText,
+                          includeUAMemoBoolean,
+                        );
                       }}
+                      fee={
+                        fee > 0
+                          ? `${formatAmount(fee)} ${info.currencyName}`
+                          : ''
+                      }
+                      invalid={validAmount < 0}
+                      focused={focusedField === 'amount'}
+                      onFocus={() => setFocusedField('amount')}
+                      onBlur={() => setFocusedField('none')}
                     />
-                  )}
-                </View>
+                    {validAmount < 0 && (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: space8,
+                          marginTop: space8,
+                        }}
+                      >
+                        <InfoIcon size={iconSizeSm} color={colors.fgDanger} />
+                        <Text
+                          testID="send.amount.error"
+                          variant="bodySmall"
+                          tone="danger"
+                          style={{ flexShrink: 1 }}
+                        >
+                          {validAmount === -1
+                            ? (translate('send.amount-zero') as string)
+                            : confirmingAmount > 0
+                              ? (translate('send.amount-confirming') as string)
+                                  .replace(
+                                    '{confirming}',
+                                    `${formatAmount(confirmingAmount)} ${info.currencyName}`,
+                                  )
+                                  .replace(
+                                    '{max}',
+                                    `${formatAmount(maxAmount)} ${info.currencyName}`,
+                                  )
+                              : (translate('send.amount-over') as string)}
+                        </Text>
+                      </View>
+                    )}
+                    {catecash &&
+                      (validAmount < 0 || showCalcError) && (
+                        <View style={{ marginTop: space8 }}>
+                          <Button
+                            variant="text"
+                            size="small"
+                            title={translate('mixnetdoctor.copy-report') as string}
+                            testID="send.copy-report"
+                            disabled={reportBusy}
+                            onPress={async () => {
+                              setReportBusy(true);
+                              const native = await readSendDiagnosticSnapshot();
+                              Clipboard.setString(
+                                sendReport({
+                                  at: new Date().toISOString(),
+                                  chain: walletChainName,
+                                  bindingVersion: zingolibVersion,
+                                  serverTip: info.latestBlock,
+                                  birthday,
+                                  connected: netInfo.isConnected,
+                                  balance: totalBalance,
+                                  sync: syncingStatus,
+                                  pendingTransfer: somePending,
+                                  mixnet: mixnetView,
+                                  available: maxAmount,
+                                  spendableError: !!spendableBalanceLastError,
+                                  proposalError: !!proposeSendLastError,
+                                  native,
+                                }),
+                              );
+                              setReportBusy(false);
+                              addLastSnackbar(
+                                translate('mixnetdoctor.report-copied') as string,
+                              );
+                            }}
+                          />
+                        </View>
+                      )}
+
+                    {memoEnabled === true &&
+                      (memoOpen || !!memoText ? (
+                        <View style={{ marginTop: space16 }}>
+                          <TextField
+                            testID="send.memo-field"
+                            label={translate('send.memo') as string}
+                            labelRight={
+                              <Text variant="caption" tone="muted">
+                                {translate('send.memo-private') as string}
+                              </Text>
+                            }
+                            accessibilityLabel={
+                              translate('send.memo-acc') as string
+                            }
+                            placeholder={
+                              translate('send.memo-placeholder') as string
+                            }
+                            multiline
+                            value={memoText}
+                            error={
+                              memoTooLong
+                                ? (translate('send.memo-count') as string)
+                                    .replace('{n}', String(memoBytes))
+                                    .replace(
+                                      '{max}',
+                                      String(GlobalConst.memoMaxLength),
+                                    )
+                                : undefined
+                            }
+                            footer={
+                              <Text
+                                testID="send.memo-count"
+                                variant="caption"
+                                tone="muted"
+                                style={{ textAlign: 'right' }}
+                              >
+                                {(translate('send.memo-count') as string)
+                                  .replace('{n}', String(memoBytes))
+                                  .replace(
+                                    '{max}',
+                                    String(GlobalConst.memoMaxLength),
+                                  )}
+                              </Text>
+                            }
+                            onChangeText={(text: string) => {
+                              updateToField(
+                                null,
+                                !amountText && !!text ? '0' : null,
+                                null,
+                                text,
+                                null,
+                              );
+                            }}
+                            onEndEditing={(
+                              e: NativeSyntheticEvent<TextInputEndEditingEventData>,
+                            ) => {
+                              updateToField(
+                                null,
+                                !amountText && !!e.nativeEvent.text
+                                  ? '0'
+                                  : null,
+                                null,
+                                e.nativeEvent.text,
+                                null,
+                              );
+                              calculateFeeWithPropose(
+                                amountText,
+                                addressText,
+                                e.nativeEvent.text,
+                                includeUAMemoBoolean,
+                              );
+                            }}
+                            maxLines={4}
+                            maxLength={GlobalConst.memoMaxLength}
+                            onBlur={() => setFocusedField('none')}
+                            onFocus={() => {
+                              setFocusedField('memo');
+                              if (keyboardVisible) {
+                                scrollToEnd();
+                              } else {
+                                setTimeout(() => scrollToEnd(), 1000);
+                              }
+                            }}
+                            trailing={
+                              memoText ? (
+                                <FieldAction
+                                  icon={XIcon}
+                                  label={translate('clear') as string}
+                                  onPress={() =>
+                                    updateToField(null, null, null, '', null)
+                                  }
+                                />
+                              ) : undefined
+                            }
+                          />
+                        </View>
+                      ) : (
+                        <View
+                          style={{
+                            marginTop: space16,
+                            alignItems: 'flex-start',
+                          }}
+                        >
+                          <Button
+                            testID="send.memo-open"
+                            variant="text"
+                            size="small"
+                            inline
+                            icon={PlusIcon}
+                            title={translate('send.memo-add') as string}
+                            onPress={() => setMemoOpen(true)}
+                          />
+                        </View>
+                      ))}
+
+                    {/* The button waits while the mixnet cannot carry a send, and says
+                  why and what the transport is doing. */}
+                    {mixnetView.kind === 'transport' &&
+                      mixnetView.sendBlocked && (
+                        <View
+                          testID="send.mixnet-blocked"
+                          style={{
+                            alignItems: 'center',
+                            rowGap: space4,
+                            marginTop: space16,
+                          }}
+                        >
+                          <Text
+                            variant="bodySmall"
+                            tone="muted"
+                            style={{ textAlign: 'center' }}
+                          >
+                            {translate('send.nym-blocked') as string}
+                          </Text>
+                          <Text
+                            variant="body"
+                            style={{ textAlign: 'center', fontWeight: '500' }}
+                          >
+                            {translate(shownStatusKey(mixnetView)) as string}
+                          </Text>
+                        </View>
+                      )}
+                    <View style={{ marginTop: space16, marginBottom: space20 }}>
+                      {showCalcError ? (
+                        <Button
+                          variant="text"
+                          icon={InfoIcon}
+                          title={translate('send.calc-error') as string}
+                          onPress={() => sendErrorSheetRef.current?.present()}
+                          testID="send.calc-error"
+                        />
+                      ) : (
+                        <Button
+                          testID={
+                            sendButtonEnabled
+                              ? 'send.button'
+                              : 'send.button-disabled'
+                          }
+                          variant="primary"
+                          title={translate('send.review') as string}
+                          disabled={!sendButtonEnabled}
+                          onPress={async () => {
+                            setSendButtonEnabled(false);
+                            updateToField(null, null, null, memoText, null);
+                            if (
+                              !netInfo.isConnected ||
+                              server.kind === 'offline'
+                            ) {
+                              addLastSnackbar(
+                                translate(
+                                  'loadedapp.connection-error',
+                                ) as string,
+                              );
+                              return;
+                            }
+                            if (
+                              validAmount === 1 &&
+                              amountText &&
+                              isSendAllAmount(amountText)
+                            ) {
+                              addLastSnackbar(
+                                `${translate('send.sendall-message') as string}`,
+                              );
+                            }
+                            // A transparent address carries no memo.
+                            if (!memoEnabled) {
+                              setMemoText('');
+                              updateToField(null, null, null, '', false);
+                            }
+                            setConfirmModalShow();
+                            Keyboard.dismiss();
+                            setSendButtonEnabled(true);
+                          }}
+                        />
+                      )}
+                    </View>
+                  </>
+                )}
               </View>
             </KeyboardAwareScrollView>
             {fades}

@@ -8,6 +8,9 @@ jest.mock('@app/navigation/results', () => ({
   ...jest.requireActual('@app/navigation/results'),
   deliver: jest.fn(),
 }));
+jest.mock('@app/hooks/useSolanaReceiveAddress', () => ({
+  useSolanaReceiveAddress: () => ({ enabled: true, address: 'SolanaReceive12345678901234567890' }),
+}));
 
 import 'react-native';
 import React from 'react';
@@ -79,6 +82,13 @@ describe('Your addresses', () => {
       'receive.pick',
       'transparent-1-12345678901234567890',
     );
+  });
+
+  test('Tests that selecting the Solana account sends its address to Receive', async () => {
+    const view = list();
+    await act(async () => {});
+    fireEvent.press(view.getByTestId('addresslist.solana-row'));
+    expect(deliver).toHaveBeenCalledWith('receive.pick', 'SolanaReceive12345678901234567890');
   });
 
   test('Tests that the pin of another row moves the pin there when it is tapped', async () => {

@@ -73,7 +73,11 @@ const CateTrade = () => {
       } else {
         navigation.navigate(Route.CateSwapDetail, { orderAddress: progress.orderAddress });
       }
-    } catch (error) { setMessage(String(error)); }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      setMessage(detail);
+      Alert.alert(detail.startsWith('Not enough SOL.') ? 'Not enough SOL' : 'Swap needs attention', detail);
+    }
     finally { setBusy(false); }
   };
 
@@ -136,7 +140,7 @@ const CateTrade = () => {
               </>
             ) : (
               <>
-                <Text variant="bodySmall" tone="muted">1–1,000,000 Catecoin. Another wallet must take your offer.</Text>
+                <Text variant="bodySmall" tone="muted">1–20,000,000 Catecoin. Another wallet must take your offer.</Text>
                 <Button variant="primary" title="Make offer" disabled={busy || offerAtoms === undefined}
                   onPress={() => {
                     if (offerAtoms === undefined) return;

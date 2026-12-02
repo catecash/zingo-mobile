@@ -11,10 +11,10 @@
     "ios": {
       "source": "../zingolib/bindings/swift",
       "files": {
-        "build/Zingolib.xcframework/ios-arm64/libzingo.a": "sha256:d20173c5b7612a83c1a13a99ff84df996b47acd9a6a0ced34ec687e27bdeaa52",
-        "build/Zingolib.xcframework/ios-arm64_x86_64-simulator/libzingo.a": "sha256:d586355d05997eeb372779e5630ab198418d79fda93bfcbe59a1ad4454a93428",
+        "build/Zingolib.xcframework/ios-arm64/libzingo.a": "sha256:50d252e8f07551e4ea1fb16cb52693e934bbffbd25cdaaefd9718935308ab317",
+        "build/Zingolib.xcframework/ios-arm64_x86_64-simulator/libzingo.a": "sha256:11e54a81b6d9d3c779b31f82fd9806695517eb245d3dadf62097af2f6d088157",
         "build/Sources/ZingoBindings/zingo.swift": "sha256:7a8cf3554eb9b54fd512c44326fc763380eef1d7fef9a8d303adc38b050c888e",
-        "build/Zingolib.xcframework/Info.plist": "sha256:18c8841223dfaf9c321d64ddceed74346bc2584e68abacfa9322437cbb97b0bc"
+        "build/Zingolib.xcframework/Info.plist": "sha256:bb7cf4fea832999b9f0b79c93832cf4a2dc26682814e3d737a2642d17fa192ff"
       }
     }
   }

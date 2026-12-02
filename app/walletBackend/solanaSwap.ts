@@ -22,6 +22,8 @@ const PROGRAM_HASH = '15c7744ca6cdd2ebb88148109d98aa7d7af4ec327f911a4b216fcd1e2b
 const AUTHORITY = '2UxeCco8B2DxhQDYEG3EG3b38MVZ4RYZNv4HMSjr2oEA';
 const LOADER = 'BPFLoaderUpgradeab1e11111111111111111111111';
 const ORDER_SIZE = 360;
+const TOKEN_ACCOUNT_SIZE = 165;
+const POST_FEE_BUFFER = 100_000n;
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
 const bytes = (input: string) => Uint8Array.from(Buffer.from(input, 'hex'));
 const base58 = (input: Uint8Array) => getBase58Decoder().decode(input);
@@ -112,6 +114,23 @@ export async function mainnetSwapAddress(id: string): Promise<string> {
   return pda(['order', from58(owner), bytes(id)]);
 }
 
+export async function minimumPostSol(): Promise<bigint> {
+  const rent = async (size: number): Promise<bigint> => {
+    const result = await rpc('mainnet', 'getMinimumBalanceForRentExemption',
+      [size, { commitment: 'finalized' }]);
+    if (typeof result !== 'number' || !Number.isSafeInteger(result) || result < 0) {
+      throw new Error('Solana RPC returned an invalid rent amount.');
+    }
+    return BigInt(result);
+  };
+  // The swap creates an order account and a Token-2022 vault. The fee payer
+  // must remain rent exempt after paying for both accounts and the transaction.
+  const [order, vault, payerReserve] = await Promise.all([
+    rent(ORDER_SIZE), rent(TOKEN_ACCOUNT_SIZE), rent(0),
+  ]);
+  return order + vault + payerReserve + POST_FEE_BUFFER;
+}
+
 export async function verifySwapProgram(): Promise<void> {
   await verifyCluster('mainnet');
   const program = accountResponse(await rpc('mainnet', 'getAccountInfo', [PROGRAM,
@@ -134,11 +153,34 @@ export async function readSwapOrder(orderAddress: string): Promise<SwapOrder | u
   await verifySwapProgram();
   const account = accountResponse(await rpc('mainnet', 'getAccountInfo', [orderAddress,
     { encoding: 'base64', commitment: 'finalized' }]));
-  if (account.value === null) return undefined;
-  const order = orderBytes(accountBytes(account.value, PROGRAM, ORDER_SIZE));
+  return checkedOrder(orderAddress, account.value);
+}
+
+async function checkedOrder(orderAddress: string, account: unknown): Promise<SwapOrder | undefined> {
+  if (account === null) return undefined;
+  const order = orderBytes(accountBytes(account, PROGRAM, ORDER_SIZE));
   if (order.mint !== MINT || order.cateGenesis !== GENESIS) throw new Error('Swap asset or CATE chain changed.');
   await addresses(order, orderAddress);
   return order;
+}
+
+export async function readSwapOrders(orderAddresses: string[]): Promise<Map<string, SwapOrder | undefined>> {
+  const result = new Map<string, SwapOrder | undefined>();
+  if (orderAddresses.length === 0) return result;
+  orderAddresses.forEach(orderAddress => address(orderAddress));
+  await verifySwapProgram();
+  for (let start = 0; start < orderAddresses.length; start += 100) {
+    const batch = orderAddresses.slice(start, start + 100);
+    const accounts = accountResponse(await rpc('mainnet', 'getMultipleAccounts', [batch,
+      { encoding: 'base64', commitment: 'finalized' }]));
+    if (!Array.isArray(accounts.value) || accounts.value.length !== batch.length) {
+      throw new Error('Solana returned an incomplete swap status list.');
+    }
+    for (let i = 0; i < batch.length; i++) {
+      result.set(batch[i], await checkedOrder(batch[i], accounts.value[i]));
+    }
+  }
+  return result;
 }
 
 function tokenAmount(input: unknown, holder: string | undefined): bigint {

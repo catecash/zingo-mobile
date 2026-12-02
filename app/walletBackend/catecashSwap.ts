@@ -4,10 +4,11 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import RPCModule from '@app/RPCModule';
 import { buildGetOptions, buildSetOptions } from '@app/utils/keychainOptions';
 import {
-  acceptSwap, claimSwap, mainnetSwapAddress, postSwap, readSwapOrder, recoverSwap,
+  acceptSwap, claimSwap, mainnetSwapAddress, minimumPostSol, postSwap, readSwapOrder, recoverSwap,
   verifyMatchedSwap, verifyOpenSwap,
 } from './solanaSwap';
 import { validOfferAtoms } from './swapAmount';
+import { solanaBalances } from './solanaWallet';
 
 const GATEWAY = 'https://wallet.catecash.com';
 const GENESIS = '050bf7476db81684aeb38337fc931bd8bc4480fde43fb0a14fef172f85c5c323';
@@ -16,6 +17,10 @@ const LEGACY_ATOMS = '100000000';
 const BLOCKS_SIX_HOURS = 864;
 const CATE_FEE = 10_000n;
 const HEX_32 = /^[0-9a-f]{64}$/;
+const formatSol = (lamports: bigint) => {
+  const fraction = String(lamports % 1_000_000_000n).padStart(9, '0').replace(/0+$/, '');
+  return `${lamports / 1_000_000_000n}${fraction ? '.' + fraction : ''}`;
+};
 const isRecord = (input: unknown): input is Record<string, unknown> => typeof input === 'object' && input !== null;
 
 export type MakerSwap = {
@@ -186,8 +191,22 @@ async function secret(): Promise<string> {
   return value;
 }
 
+async function ensureOfferFunding(cateAtoms: bigint): Promise<void> {
+  const balances = await solanaBalances('mainnet');
+  if (balances.catecoin < cateAtoms) {
+    throw new Error('Not enough Catecoin in this Solana wallet for that offer. No new transaction was sent.');
+  }
+  const neededSol = await minimumPostSol();
+  if (balances.sol < neededSol) {
+    throw new Error(`Not enough SOL. This wallet has ${formatSol(balances.sol)} SOL; ` +
+      `posting needs at least ${formatSol(neededSol)} SOL for account rent, fees, and the wallet reserve. ` +
+      'Add SOL to the address in Send → Solana account → Receive. No transaction was sent.');
+  }
+}
+
 export async function makeOffer(walletId: string, cateAtoms: bigint): Promise<MakerSwap> {
   if (!validOfferAtoms(cateAtoms)) throw new Error('Offer amount is out of range.');
+  await ensureOfferFunding(cateAtoms);
   const cateAddress = await firstCateAddress();
   const [orderId, secretHex, makerCateClaimKey] = await Promise.all([
     secret(), secret(), RPCModule.catecashSwapPublicKey(cateAddress),
@@ -280,6 +299,7 @@ export async function continueSwap(record: CateSwap): Promise<string> {
   const order = await readSwapOrder(record.orderAddress);
   if (!order && record.role === 'maker') {
     if (record.expiry <= Date.now() / 1000 + 2 * 60 * 60) throw new Error('Saved offer posting window expired.');
+    await ensureOfferFunding(swapAtoms(record));
     const posted = await postSwap(record.orderId, record.makerCateClaimKey,
       record.secretHash, record.expiry, record.tokenRefundTime, swapAtoms(record));
     return `Offer posted: ${posted.orderAddress}`;

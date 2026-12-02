@@ -9,7 +9,9 @@ import {
   createClient,
   getBase58Decoder,
   getBase64EncodedWireTransaction,
+  setTransactionMessageComputeUnitLimit,
   setTransactionMessageLifetimeUsingBlockhash,
+  setTransactionMessageLoadedAccountsDataSizeLimit,
   signatureBytes,
   signTransactionMessageWithSigners,
 } from '@solana/kit';
@@ -85,7 +87,15 @@ export async function rpc(cluster: SolanaCluster, method: string, params: unknow
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
   if (!response.ok) throw new Error(`Solana RPC returned HTTP ${response.status}.`);
   const body = await response.json();
-  if (body.error || body.result === undefined) throw new Error(`Solana RPC rejected ${method}.`);
+  if (body.error) {
+    const code = Number.isSafeInteger(body.error.code) ? ` (${body.error.code})` : '';
+    const detail = typeof body.error.message === 'string' ? `: ${body.error.message.slice(0, 240)}` : '';
+    const simulation = body.error.data?.err;
+    const reason = simulation === undefined || simulation === null ? '' :
+      ` · ${JSON.stringify(simulation).slice(0, 180)}`;
+    throw new Error(`Solana RPC rejected ${method}${code}${detail}${reason}`);
+  }
+  if (body.result === undefined) throw new Error(`Solana RPC returned no result for ${method}.`);
   return body.result;
 }
 
@@ -149,13 +159,25 @@ export async function sendSolana(cluster: SolanaCluster, asset: SolanaAsset, rec
         mint.value.data.parsed.info.decimals !== 6) throw new Error('The pinned Catecoin mint is unavailable or has changed.');
   }
   const message = await plan.planTransaction();
-  const latest = (await rpc(cluster, 'getLatestBlockhash', [{ commitment: 'confirmed' }])) as {
+  const latest = (await rpc(cluster, 'getLatestBlockhash', [{ commitment: 'finalized' }])) as {
     value: { blockhash: string; lastValidBlockHeight: number };
   };
   const lifetime = { blockhash: blockhash(latest.value.blockhash), lastValidBlockHeight: BigInt(latest.value.lastValidBlockHeight) };
-  const signed = await signTransactionMessageWithSigners(setTransactionMessageLifetimeUsingBlockhash(lifetime, message));
-  const signature = await rpc(cluster, 'sendTransaction', [getBase64EncodedWireTransaction(signed),
-    { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed' }]);
-  if (typeof signature !== 'string') throw new Error('Solana RPC returned an invalid transaction signature.');
-  return signature;
+  const ready = setTransactionMessageLoadedAccountsDataSizeLimit(64 * 1024 * 1024,
+    setTransactionMessageComputeUnitLimit(1_400_000,
+      setTransactionMessageLifetimeUsingBlockhash(lifetime, message)));
+  const signed = await signTransactionMessageWithSigners(ready);
+  const wire = getBase64EncodedWireTransaction(signed);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const signature = await rpc(cluster, 'sendTransaction', [wire,
+        { encoding: 'base64', skipPreflight: false, preflightCommitment: 'finalized' }]);
+      if (typeof signature !== 'string') throw new Error('Solana RPC returned an invalid transaction signature.');
+      return signature;
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes('"BlockhashNotFound"')) throw error;
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 750));
+    }
+  }
+  throw new Error('Solana RPC could not find the recent blockhash. Try again.');
 }

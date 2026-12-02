@@ -35,6 +35,7 @@ import { addressKindKey } from '@screens/Receive/addressKind';
 import { OwnAddress, useOwnAddresses } from '@screens/Receive/ownAddresses';
 import { useSwapAddresses } from '@screens/Receive/useSwapAddresses';
 import SwapAddresses from './SwapAddresses';
+import { useSolanaReceiveAddress } from '@app/hooks/useSolanaReceiveAddress';
 
 /** Long enough for the radio to show the pick before the panel leaves. */
 const PICK_LEAVE_MS = 260;
@@ -59,6 +60,7 @@ const AddressList: React.FunctionComponent<AddressListProps> = ({
   const { colors } = useTheme();
   const t = (key: string) => translate(key) as string;
   const { shielded: own, transparent } = useOwnAddresses();
+  const { enabled: solanaEnabled, address: solanaAddress } = useSolanaReceiveAddress();
   const swapAddresses = useSwapAddresses();
   /** A swap's address sits in its own group, not among the ones you made. */
   const shielded = own.filter(a => !swapAddresses.has(a.address));
@@ -214,6 +216,18 @@ const AddressList: React.FunctionComponent<AddressListProps> = ({
           {group(t('receive.group-transparent'), t('receive.public-note'))}
           <RadioList testID="addresslist.transparent">
             {pinnedFirst(transparent).map(row)}
+          </RadioList>
+        </>
+      )}
+      {solanaEnabled && !!solanaAddress && (
+        <>
+          {group('Solana Mainnet', 'SOL · Catecoin')}
+          <RadioList testID="addresslist.solana">
+            <RadioRow first title="Solana account"
+              testID="addresslist.solana-row"
+              sub={<Text variant="address">{Utils.trimToSmall(solanaAddress, 8)}</Text>}
+              selected={current === solanaAddress}
+              onPress={() => pick(solanaAddress)} />
           </RadioList>
         </>
       )}

@@ -11,7 +11,7 @@ module.exports = {
   // @noble/hashes, @react-navigation and zingolib-bundle-pin ship ESM only,
   // so babel transforms them like React Native's own packages.
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-navigation|@noble/hashes|zingolib-bundle-pin)/)',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-navigation|@noble/(hashes|ed25519)|@solana(-program)?|zingolib-bundle-pin)/)',
   ],
   transform: {
     '\\.(mjs|[jt]sx?)$': 'babel-jest',

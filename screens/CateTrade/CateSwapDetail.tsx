@@ -17,7 +17,9 @@ import { formatUnits, swapPair } from './swapText';
 type Props = NativeStackScreenProps<AppDrawerParamList, typeof Route.CateSwapDetail>;
 
 function statusText(record: CateSwap, status: number | undefined): string {
-  if (status === undefined) return 'Offer posting is pending.';
+  if (status === undefined) return record.role === 'maker'
+    ? 'Saved locally. No onchain offer or Catecoin lock was found.'
+    : 'The onchain offer was not found.';
   if (status === 0) return record.role === 'maker'
     ? 'Open. Share the offer address with another wallet.'
     : 'Open. Check and continue to accept the offer and lock CATE.';
@@ -92,7 +94,8 @@ const CateSwapDetail: React.FunctionComponent<Props> = ({ navigation, route }) =
   };
 
   const canContinue = loaded && record && !readOnly &&
-    (record.role === 'maker' ? order === undefined || order.status < 2 :
+    (record.role === 'maker' ? (order === undefined
+      ? record.expiry > Date.now() / 1000 + 2 * 60 * 60 : order.status < 2) :
       order !== undefined && [0, 1, 4].includes(order.status));
 
   return (
@@ -106,6 +109,8 @@ const CateSwapDetail: React.FunctionComponent<Props> = ({ navigation, route }) =
               <Text variant="bodySmall" tone="muted">{record.role === 'maker' ? 'Your offer' : 'Offer you accepted'}</Text>
               <Text variant="bodyStrong">{loaded ? statusText(record, order?.status) :
                 message ? 'Offer status unavailable.' : 'Checking offer status…'}</Text>
+              {loaded && record.role === 'maker' && !order &&
+                <Text variant="bodySmall" tone="muted">This saved recovery record is not proof that funds were locked. The offer cannot be taken until it appears onchain.</Text>}
             </Card>
             <Card>
               <Text variant="subtitle">Offer address</Text>
