@@ -142,6 +142,7 @@ interface RPCModuleAPI {
     memoHex: string,
   ): Promise<string>;
   catecashSwapPublicKey(address: string): Promise<string>;
+  sendCate20Transfer(source: string, ticker: string, amount: string, nonce: string, recipient: string): Promise<string>;
   catecashSwapPrepare(address: string, request: string): Promise<string>;
   catecashSwapClaim(address: string, request: string): Promise<string>;
   catecashSwapLock(request: string): Promise<string>;

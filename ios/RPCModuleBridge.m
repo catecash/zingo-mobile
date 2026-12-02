@@ -289,6 +289,14 @@ RCT_EXTERN_METHOD(catecashSwapPublicKey:
     (NSString)address
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(sendCate20Transfer:
+    (NSString)source
+                  ticker:(NSString)ticker
+                  amount:(NSString)amount
+                  nonce:(NSString)nonce
+                  recipient:(NSString)recipient
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(catecashSwapPrepare:
     (NSString)address
                   request:(NSString)request

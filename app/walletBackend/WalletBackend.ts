@@ -4,6 +4,7 @@ import { DataService } from './modules/DataService';
 import { MixnetCoordinator } from './modules/MixnetCoordinator';
 import { SyncCoordinator } from './modules/SyncCoordinator';
 import {
+  Cate20SendArgs,
   SwapDepositArgs,
   TransactionService,
 } from './modules/TransactionService';
@@ -101,6 +102,10 @@ export default class WalletBackend {
 
   async sendSwapDeposit(args: SwapDepositArgs) {
     return this.transactionService.sendSwapDeposit(args);
+  }
+
+  async sendCate20Transfer(args: Cate20SendArgs) {
+    return this.transactionService.sendCate20Transfer(args);
   }
 
   async resumeSwapDeposit() {

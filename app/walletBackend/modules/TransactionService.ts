@@ -32,6 +32,14 @@ export type SwapDepositArgs = {
   shieldedMemoAddress?: string;
 };
 
+export type Cate20SendArgs = {
+  source: string;
+  ticker: string;
+  amount: string;
+  nonce: string;
+  recipient: string;
+};
+
 export class TransactionService {
   config: WalletBackendConfig;
   syncCoordinator: SyncCoordinator;
@@ -183,6 +191,20 @@ export class TransactionService {
         throw new Error(parsed.error);
       }
       return parsed.txids ?? [];
+    } finally {
+      await this.syncCoordinator.configure();
+      this.setInSend(false);
+    }
+  }
+
+  async sendCate20Transfer(args: Cate20SendArgs): Promise<string> {
+    await this.syncCoordinator.clearTimers();
+    this.setInSend(true);
+    this.config.keepAwake(true);
+    try {
+      return await withSyncStopped(() => RPCModule.sendCate20Transfer(
+        args.source, args.ticker, args.amount, args.nonce, args.recipient,
+      ));
     } finally {
       await this.syncCoordinator.configure();
       this.setInSend(false);

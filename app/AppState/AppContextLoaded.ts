@@ -22,7 +22,7 @@ import { RescanState } from '@app/walletBackend/utils/syncProgress';
 import { TransparentAddressClass } from '@app/wallet/classes';
 import { BlockExplorerEnum } from './enums/BlockExplorerEnum';
 import { MixnetView } from '@app/walletBackend/transforms/mixnetView';
-import type { SwapDepositArgs } from '@app/walletBackend/modules/TransactionService';
+import type { Cate20SendArgs, SwapDepositArgs } from '@app/walletBackend/modules/TransactionService';
 import type {
   SendOutcome,
   SendPermit,
@@ -135,6 +135,7 @@ export default interface AppContextLoaded {
   // A swap deposit: the txids in order, the vault payment last. The resume
   // transmits the OP_RETURN step of a deposit whose deshield already went out.
   sendSwapDeposit: (args: SwapDepositArgs) => Promise<string[]>;
+  sendCate20Transfer: (args: Cate20SendArgs) => Promise<SendOutcome<string>>;
   resumeSwapDeposit: () => Promise<string[]>;
   setServerOption: (
     value: ServerType,
