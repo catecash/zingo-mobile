@@ -2,19 +2,23 @@ import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AddressKindEnum } from '@app/AppState';
+import { AddressKindEnum, GlobalConst } from '@app/AppState';
 import { ContextAppLoaded } from '@app/context';
+import { openScanner } from '@app/navigation/navigate';
+import { useResult } from '@app/navigation/results';
+import { parseZcashURI } from '@app/uris';
 import { space8, space16, space20, useTheme } from '@app/theme';
 import { cate20Accounts, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
 import Button from '@ui/primitives/Button';
 import Card from '@ui/widgets/Card';
 import Text from '@ui/primitives/Text';
-import TextField from '@ui/primitives/TextField';
+import TextField, { FieldAction } from '@ui/primitives/TextField';
+import { ScanIcon } from '@ui/primitives/Icons/ScanIcon';
 
 type Pending = { source: string; nonce: string; txid: string };
 
 export default function Cate20Transfer() {
-  const { addresses, readOnly, sendCate20Transfer, translate, walletId } = useContext(ContextAppLoaded);
+  const { addresses, readOnly, sendCate20Transfer, server, translate, walletId } = useContext(ContextAppLoaded);
   const { colors } = useTheme();
   const owners = useMemo(() => addresses?.filter(address => address.addressKind === AddressKindEnum.t)
     .map(address => address.address) ?? [], [addresses]);
@@ -28,6 +32,43 @@ export default function Cate20Transfer() {
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<Pending | undefined>();
   const pendingKey = `cate20.pending.${walletId}`;
+
+  useResult('cate20.address', code => {
+    const scanned = code.trim();
+    if (!scanned.toLowerCase().startsWith(GlobalConst.zcash)) {
+      if (scanned.startsWith('yP')) {
+        setRecipient(scanned);
+        setMessage('');
+      } else {
+        setMessage('Scan a Catecash Devnet transparent address.');
+      }
+      return;
+    }
+    parseZcashURI(scanned, server)
+      .then(parsed => {
+        const address = parsed.kind === 'paymentTarget' ? parsed.target.address : undefined;
+        if (address?.startsWith('yP')) {
+          setRecipient(address);
+          setMessage('');
+        } else {
+          setMessage('Scan a Catecash Devnet transparent address.');
+        }
+      })
+      .catch(cause => setMessage(String(cause)));
+  });
+
+  const scanRecipient = () => openScanner({
+    request: 'cate20.address',
+    accepts: { kind: 'zcash', chain: server.chainName },
+    texts: {
+      title: translate('scanner.title') as string,
+      hint: translate('scanner.hint-address-catecash') as string,
+      miss: translate('scanner.miss-address-catecash') as string,
+      found: translate('scanner.found') as string,
+      back: translate('scanner.back') as string,
+      torch: translate('scanner.torch') as string,
+    },
+  });
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -121,7 +162,9 @@ export default function Cate20Transfer() {
         })}
         <TextField label="To" placeholder="Catecash Devnet transparent address"
           value={recipient} onChangeText={setRecipient} mono autoCapitalize="none"
-          autoCorrect={false} testID="send.cate20.recipient" />
+          autoCorrect={false} testID="send.cate20.recipient"
+          trailing={<FieldAction testID="send.cate20.scan" icon={ScanIcon}
+            label={translate('send.scan-acc') as string} onPress={scanRecipient} />} />
         {recipient.trim() === selectedAccount?.address &&
           <Text variant="bodySmall" tone="warning">Choose a different recipient address.</Text>}
         <TextField label="Amount" value={amount} onChangeText={setAmount}

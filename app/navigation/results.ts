@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 // the route params; the answering screen delivers under the same name.
 export type Request =
   | 'send.address'
+  | 'cate20.address'
   | 'send.propose'
   | 'send.confirm'
   | 'send.contact'
