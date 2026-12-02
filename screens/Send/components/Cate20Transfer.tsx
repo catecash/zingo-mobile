@@ -16,6 +16,7 @@ import TextField, { FieldAction } from '@ui/primitives/TextField';
 import { ScanIcon } from '@ui/primitives/Icons/ScanIcon';
 
 type Pending = { source: string; nonce: string; txid: string };
+type TokenSnapshot = { accounts: Cate20Account[]; pending?: Pending; confirmed?: string };
 
 export default function Cate20Transfer() {
   const { addresses, readOnly, sendCate20Transfer, server, translate, walletId } = useContext(ContextAppLoaded);
@@ -29,7 +30,9 @@ export default function Cate20Transfer() {
   const [recipient, setRecipient] = useState('');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState('');
+  const [confirmed, setConfirmed] = useState('');
   const [pending, setPending] = useState<Pending | undefined>();
   const pendingKey = `cate20.pending.${walletId}`;
 
@@ -70,25 +73,47 @@ export default function Cate20Transfer() {
     },
   });
 
+  const load = useCallback(async (): Promise<TokenSnapshot> => {
+    const [next, saved] = await Promise.all([cate20Accounts(owners), AsyncStorage.getItem(pendingKey)]);
+    if (!saved) return { accounts: next };
+    const held: Pending = JSON.parse(saved);
+    const owner = next.find(account => account.address === held.source);
+    if (owner && BigInt(owner.nextNonce) > BigInt(held.nonce)) {
+      await AsyncStorage.removeItem(pendingKey);
+      return { accounts: next, confirmed: held.txid };
+    }
+    return { accounts: next, pending: held };
+  }, [owners, pendingKey]);
+
+  const show = (snapshot: TokenSnapshot) => {
+    setAccounts(snapshot.accounts);
+    setPending(snapshot.pending);
+    if (snapshot.confirmed) {
+      setConfirmed(snapshot.confirmed);
+      setMessage('');
+    }
+    setStatus('ready');
+  };
+
   useFocusEffect(useCallback(() => {
     let active = true;
     setStatus('loading');
-    Promise.all([cate20Accounts(owners), AsyncStorage.getItem(pendingKey)])
-      .then(async ([next, saved]) => {
-        if (!active) return;
-        setAccounts(next);
-        setStatus('ready');
-        if (saved) {
-          const held: Pending = JSON.parse(saved);
-          const owner = next.find(account => account.address === held.source);
-          if (owner && BigInt(owner.nextNonce) > BigInt(held.nonce)) {
-            await AsyncStorage.removeItem(pendingKey);
-            if (active) setPending(undefined);
-          } else if (active) setPending(held);
-        }
-      }).catch(() => { if (active) setStatus('error'); });
+    load().then(snapshot => { if (active) show(snapshot); })
+      .catch(() => { if (active) setStatus('error'); });
     return () => { active = false; };
-  }, [owners, pendingKey]));
+  }, [load]));
+
+  const checkConfirmation = async () => {
+    setChecking(true);
+    setMessage('');
+    try {
+      show(await load());
+    } catch (cause) {
+      setMessage(String(cause));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const tickers = [...new Set(accounts.flatMap(account => account.tokens.map(token => token.ticker)))];
   const selectedTicker = tickers.includes(ticker) ? ticker : tickers[0];
@@ -105,6 +130,7 @@ export default function Cate20Transfer() {
     if (!selectedAccount || !token || !units) return;
     setBusy(true);
     setMessage('');
+    setConfirmed('');
     try {
       const sent = await sendCate20Transfer({
         source: selectedAccount.address, ticker: token.ticker,
@@ -121,7 +147,6 @@ export default function Cate20Transfer() {
       await AsyncStorage.setItem(pendingKey, JSON.stringify(held));
       setRecipient('');
       setAmount('');
-      setMessage(`Sent. Transaction ${sent.receipt}. Wait for confirmation.`);
     } catch (cause) {
       setMessage(String(cause));
     } finally {
@@ -177,7 +202,13 @@ export default function Cate20Transfer() {
           The source address needs confirmed transparent CATE for the network fee.
         </Text>
         {blocked && <Text variant="bodySmall" tone="warning">
-          Transaction {pending.txid} is waiting for the token indexer. Reopen Send after confirmation.
+          Submitted transaction {pending.txid}. Check its confirmation status.
+        </Text>}
+        {blocked && <Button variant="text" title="Check confirmation"
+          onPress={() => { checkConfirmation(); }} busy={checking}
+          testID="send.cate20.check-confirmation" />}
+        {!!confirmed && <Text variant="bodySmall" color={colors.fgAccent}>
+          Confirmed transaction {confirmed}.
         </Text>}
         {!!message && <Text variant="bodySmall" tone="warning">{message}</Text>}
         <View style={styles.action}>
