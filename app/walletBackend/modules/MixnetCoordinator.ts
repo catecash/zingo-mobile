@@ -117,20 +117,9 @@ export const RECONNECT_BASE_MILLIS = 3_000;
 
 export const RECONNECT_MAX_MILLIS = 60_000;
 
-// How long one draw gets to prove itself before the app draws again.
-//
-// The wallet's readiness gate spends ATTACH_READINESS_BUDGET on a draw that
-// never answers — two 30 s round trips plus a pause, 61 s — and it spends it
-// on the SAME gateway and exit, because it retries the probe, never the
-// draw. Field logs (2026-09-24) show roughly half the draws never answering
-// at all, so a bad one costs a full minute before anything redraws: one
-// measured Offline -> Online took 82 s, 61 of them a single dud.
-//
-// A healthy draw is listening in ~6 s and proven ~1 s later. Twenty seconds
-// is generous for a good draw, including the tails that intermittently blow
-// a 15 s bound, and a third of the wait for a bad one. Redrawing costs one
-// birth, ~6 s.
-export const BOOTSTRAP_DEADLINE_MILLIS = 20_000;
+// The native readiness gate can use two 30 s probes and a pause. Leave time
+// for transport startup before replacing its gateway and exit.
+export const BOOTSTRAP_DEADLINE_MILLIS = 75_000;
 
 // Consecutive redraws before the app stops drawing and lets the transport
 // settle into the ordinary lost-and-reconnect path with its backoff. Three

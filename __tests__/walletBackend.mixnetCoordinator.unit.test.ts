@@ -797,12 +797,10 @@ describe('MixnetCoordinator.goOffline', () => {
   });
 });
 
-/**
- * A draw that never proves itself is the dominant cost of going Online: the
- * wallet's readiness gate spends 61 s on it and retries the same gateway and
- * exit, so only the app can break the tie by drawing again.
- */
+/** Tests that a slow proof keeps its transport and a silent draw reaches the redraw deadline. */
 describe('MixnetCoordinator bootstrap deadline', () => {
+  const LATE_PROOF_MILLIS = 56_000;
+
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
@@ -834,6 +832,26 @@ describe('MixnetCoordinator bootstrap deadline', () => {
     await flushPromises();
 
     expect(startTransport).toHaveBeenCalledTimes(2);
+    coordinator.stop();
+  });
+
+  it('keeps a draw that proves ready after a slow native probe', async () => {
+    stayBootstrapping();
+    const startTransport = jest.fn().mockResolvedValue(transportBinding);
+    const { coordinator, lastView } = recordingCoordinator(startTransport);
+
+    await coordinator.ensureForConnectedSession();
+    setTimeout(
+      () => mockedBridge.mixnetIndicatorInfo.mockResolvedValue(READY),
+      LATE_PROOF_MILLIS,
+    );
+    await jest.advanceTimersByTimeAsync(
+      LATE_PROOF_MILLIS + BOOTSTRAP_POLL_MILLIS,
+    );
+    await flushPromises();
+
+    expect(startTransport).toHaveBeenCalledTimes(1);
+    expect(lastView().statusKey).toBe('mixnet.status.ready');
     coordinator.stop();
   });
 
@@ -921,7 +939,7 @@ describe('MixnetCoordinator bootstrap deadline', () => {
 
   // Past the limit the network is the explanation, not the draw: the last
   // one runs its full course and the reconnect backoff takes over, rather
-  // than re-fetching the whole node topology every twenty seconds forever.
+  // than re-fetching the whole node topology on every deadline forever.
   it('stops drawing after the limit', async () => {
     stayBootstrapping();
     const startTransport = jest.fn().mockResolvedValue(transportBinding);
