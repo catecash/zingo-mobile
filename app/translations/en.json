@@ -240,7 +240,8 @@
     "tab-home": "Home",
     "tab-send": "Send",
     "tab-receive": "Receive",
-    "tab-swap": "Swap"
+    "tab-swap": "Swap",
+    "home-assets": "Tokens"
   },
   "cate-trade": {
     "title": "Trade",
@@ -594,6 +595,10 @@
     "dust-error": "The amount that you are trying to send to a Transparent address is really tiny. The Transaction build failed!",
     "needtoshield": "You have funds to shield",
     "calc-error": "Calculation error",
+    "balance-checking": "Checking spendable balance…",
+    "balance-syncing": "Syncing wallet before funds can be sent…",
+    "balance-unavailable": "Spendable balance unavailable. Tap Available to retry.",
+    "balance-timeout": "The spendable balance read timed out.",
     "confirm-privacy-level": "Privacy Level",
     "private": "Private",
     "amountrevealed": "Amount Revealed",

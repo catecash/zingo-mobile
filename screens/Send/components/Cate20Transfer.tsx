@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,14 +18,15 @@ import { ScanIcon } from '@ui/primitives/Icons/ScanIcon';
 type Pending = { source: string; nonce: string; txid: string };
 type TokenSnapshot = { accounts: Cate20Account[]; pending?: Pending; confirmed?: string };
 
-export default function Cate20Transfer() {
+export default function Cate20Transfer({ initialTicker }: { initialTicker?: string }) {
   const { addresses, readOnly, sendCate20Transfer, server, translate, walletId } = useContext(ContextAppLoaded);
   const { colors } = useTheme();
   const owners = useMemo(() => addresses?.filter(address => address.addressKind === AddressKindEnum.t)
     .map(address => address.address) ?? [], [addresses]);
   const [accounts, setAccounts] = useState<Cate20Account[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [ticker, setTicker] = useState('');
+  const [ticker, setTicker] = useState(initialTicker ?? '');
+  useEffect(() => setTicker(initialTicker ?? ''), [initialTicker]);
   const [source, setSource] = useState('');
   const [recipient, setRecipient] = useState('');
   const [amount, setAmount] = useState('');

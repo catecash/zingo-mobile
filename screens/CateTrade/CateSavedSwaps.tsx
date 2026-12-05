@@ -89,6 +89,7 @@ const CateSavedSwaps = () => {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.filters}>
           {(['offers', 'collected'] as const).map(choice => (

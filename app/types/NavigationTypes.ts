@@ -60,7 +60,9 @@ export type OnboardingRoute = keyof OnboardingParamList;
 
 export type HomeTabParamList = {
   [Route.History]: undefined;
-  [Route.Send]: undefined;
+  [Route.Send]:
+    | { asset?: 'CATE' | 'SOL' | 'Catecoin' | 'Tokens'; ticker?: string }
+    | undefined;
   [Route.Receive]: undefined;
   [Route.Swap]: { prefill?: SwapPrefillType } | undefined;
   [Route.CateSavedSwaps]: undefined;
@@ -110,7 +112,9 @@ export type AppDrawerParamList = {
   // Drawer no params
   [Route.Home]: NavigatorScreenParams<HomeTabParamList> | undefined;
   [Route.History]: undefined;
-  [Route.Send]: undefined;
+  [Route.Send]:
+    | { asset?: 'CATE' | 'SOL' | 'Catecoin' | 'Tokens'; ticker?: string }
+    | undefined;
   [Route.Receive]: undefined;
   [Route.Swap]: { prefill?: SwapPrefillType } | undefined;
   [Route.CateSavedSwaps]: undefined;

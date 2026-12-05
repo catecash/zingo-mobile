@@ -382,9 +382,11 @@ const Swap: React.FunctionComponent<SwapProps> = ({
     const onFocus = tab.addListener('focus', () => {
       const back = returnTo.current;
       returnTo.current = { kind: 'form' };
+      const current = tab.getState().routes.find(r => r.key === route.key);
       const prefillAt =
-        tab.getState().routes.find(r => r.key === route.key)?.params?.prefill
-          ?.requestedAtMs ?? 0;
+        current?.params && 'prefill' in current.params
+          ? (current.params.prefill?.requestedAtMs ?? 0)
+          : 0;
       if (back.kind === 'history' && back.prefillAt === prefillAt) {
         historySheetRef.current?.present();
       }

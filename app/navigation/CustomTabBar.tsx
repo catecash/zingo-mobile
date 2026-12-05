@@ -45,6 +45,7 @@ const FULL = {
   capsule: 28,
   bottom: 22,
 };
+export const TAB_BAR_CLEARANCE = FULL.height + FULL.bottom;
 const SHRUNK = {
   width: 250,
   height: 50,
@@ -284,7 +285,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   slot: {
-    height: FULL.height + FULL.bottom,
+    height: TAB_BAR_CLEARANCE,
     justifyContent: 'flex-end',
     alignItems: 'center',
   },

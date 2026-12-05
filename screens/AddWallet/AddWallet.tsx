@@ -3,7 +3,7 @@ import React, { useContext, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ChainNameEnum, Route, SelectServerEnum } from '@app/AppState';
-import { offlineServer, remoteServer } from '@app/AppState/types/ServerType';
+import { remoteServer } from '@app/AppState/types/ServerType';
 import { serverUris } from '@app/uris';
 import { ContextAppLoaded } from '@app/context';
 import { AppDrawerParamList } from '@app/types';

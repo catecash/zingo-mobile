@@ -92,6 +92,8 @@ import mockNavigation from '../__mocks__/dataMocks/mockNavigation';
 import { mockOnline } from '../__mocks__/dataMocks/mockOnline';
 import { mockTotalBalance } from '../__mocks__/dataMocks/mockTotalBalance';
 import { mockValueTransfers } from '../__mocks__/dataMocks/mockValueTransfers';
+import { RPCSyncStatusType } from '@app/walletBackend/types/RPCSyncStatusType';
+import { RPCSyncScanRangePriorityStatusEnum } from '@app/walletBackend/enums/RPCSyncScanRangePriorityStatusEnum';
 
 /** Send mounts its sheet once its container is measured; jest never lays out. */
 const layoutSend = () => {
@@ -136,6 +138,7 @@ const sendUi = (
   sendTransaction: jest.Mock,
   addLastSnackbar: jest.Mock,
   switchServerForRetry: jest.Mock = jest.fn(),
+  syncingStatus?: RPCSyncStatusType,
 ) => {
   appState = inputs;
   const state = { ...defaultAppContextLoaded };
@@ -153,6 +156,7 @@ const sendUi = (
   state.sendPermitNow = () => sendPermit(appState);
   state.sendTransaction = sendTransaction;
   state.switchServerForRetry = switchServerForRetry;
+  if (syncingStatus) state.syncingStatus = syncingStatus;
   return (
     <ContextAppLoadedProvider value={state}>
       <Send {...makeDrawerProps()} />
@@ -200,16 +204,88 @@ afterEach(() => {
 const sent = { kind: 'sent', receipt: 'txid' };
 
 describe('Send confirm send permit', () => {
+  const catecash = {
+    ...online,
+    server: remoteServer(
+      'https://wallet-devnet.catecash.com:443',
+      ChainNameEnum.catecashDevnetChainName,
+    ),
+  };
+
+  test('Tests that an incomplete scan waits before calculating the recipient balance.', async () => {
+    const view = render(sendUi(catecash, jest.fn(), jest.fn(), jest.fn(), {
+      scan_ranges: [
+        { priority: RPCSyncScanRangePriorityStatusEnum.Scanned, start_block: 1, end_block: 29512 },
+        { priority: RPCSyncScanRangePriorityStatusEnum.ChainTip, start_block: 29513, end_block: 32253 },
+      ],
+    }));
+    layoutSend();
+    fireEvent.press(view.getByTestId('send.asset.CATE'));
+    expect(spendableMock).not.toHaveBeenCalled();
+    expect(view.getByText('send.balance-syncing')).toBeTruthy();
+    expect(view.getByTestId('send.copy-report')).toBeTruthy();
+    expect(view.queryByTestId('send.amount.error')).toBeNull();
+    expect(view.getByTestId('send.button-disabled')).toBeTruthy();
+    view.rerender(sendUi(catecash, jest.fn(), jest.fn(), jest.fn(), {
+      scan_ranges: [{ priority: RPCSyncScanRangePriorityStatusEnum.Scanned, start_block: 1, end_block: 32253 }],
+    }));
+    await waitFor(() => expect(spendableMock).toHaveBeenCalled());
+  });
+
+  test('Tests that an empty recipient with a known balance shows available funds.', async () => {
+    const recipient = sendPageState.toaddr.to;
+    sendPageState.toaddr.to = '';
+    try {
+      const view = render(sendUi(catecash, jest.fn(), jest.fn()));
+      layoutSend();
+      fireEvent.press(view.getByTestId('send.asset.CATE'));
+      await waitFor(() => expect(view.queryByTestId('send.balance.status')).toBeNull());
+      expect(spendableMock).not.toHaveBeenCalled();
+      expect(view.getByTestId('send.button-disabled')).toBeTruthy();
+    } finally {
+      sendPageState.toaddr.to = recipient;
+    }
+  });
+
+  test('A completed zero spendable read remains a true zero', async () => {
+    spendableMock.mockResolvedValue(JSON.stringify({ spendable_balance: 0 }));
+    const view = render(sendUi(catecash, jest.fn(), jest.fn()));
+    layoutSend();
+    fireEvent.press(view.getByTestId('send.asset.CATE'));
+    await waitFor(() => expect(spendableMock).toHaveBeenCalled());
+    await waitFor(() => expect(view.queryByTestId('send.balance.status')).toBeNull(), { timeout: 5000 });
+    expect(view.getByTestId('send.amount.error')).toBeTruthy();
+    expect(view.getByTestId('send.button-disabled')).toBeTruthy();
+  });
+
+  test('A stalled spendable read becomes unavailable rather than zero', async () => {
+    jest.useFakeTimers();
+    spendableMock.mockImplementation(() => new Promise(() => {}));
+    const view = render(sendUi(catecash, jest.fn(), jest.fn()));
+    layoutSend();
+    fireEvent.press(view.getByTestId('send.asset.CATE'));
+    await waitFor(() => expect(spendableMock).toHaveBeenCalled());
+    expect(view.getByText('send.balance-checking')).toBeTruthy();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60000);
+    });
+    expect(view.getByText('send.balance-unavailable')).toBeTruthy();
+    expect(view.getByTestId('send.copy-report')).toBeTruthy();
+    expect(view.queryByTestId('send.amount.error')).toBeNull();
+    expect(view.getByTestId('send.button-disabled')).toBeTruthy();
+    jest.useRealTimers();
+  });
+
   test('Tests that a scanned Catecash address reaches review without a name suggestion', async () => {
     const scanned = 'ypkjvw6cqqb1mydycacufhsbgponih5tnbc';
-    const catecash = {
+    const scannedWallet = {
       ...online,
       server: remoteServer(
         'https://wallet-devnet.catecash.com:443',
         ChainNameEnum.catecashDevnetChainName,
       ),
     };
-    const view = render(sendUi(catecash, jest.fn(), jest.fn()));
+    const view = render(sendUi(scannedWallet, jest.fn(), jest.fn()));
     layoutSend();
 
     await act(async () => deliver('send.address', scanned));
@@ -222,6 +298,7 @@ describe('Send confirm send permit', () => {
     expect(view.queryByTestId('send.result.name')).toBeNull();
     expect(view.queryByTestId('send.results')).toBeNull();
 
+    fireEvent.press(view.getByTestId('send.asset.CATE'));
     await openConfirmScreen(view);
     const confirmCall = navigate.mock.calls.find(
       ([route]) => route === Route.Confirm,

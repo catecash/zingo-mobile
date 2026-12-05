@@ -100,6 +100,13 @@ import { onTabScroll } from '@app/navigation/tabBarScroll';
 import { useScrollEdges } from '@ui/widgets/ScrollEdges';
 import { dismissOnDrag } from '@ui/primitives/keyboardDismiss';
 import Card from '@ui/widgets/Card';
+import SearchField from '@ui/widgets/SearchField';
+import ListRow from '@ui/primitives/ListRow';
+import { ChainLogo } from '@ui/widgets/ChainSelect';
+import { formatAtomicAmount } from '@app/utils/formatAmount';
+import SolanaHomeBalances from '@screens/CateTrade/SolanaHomeBalances';
+import Cate20Balances from '@screens/History/components/Cate20Balances';
+import { TAB_BAR_CLEARANCE } from '@app/navigation/CustomTabBar';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { sendReport } from './sendReport';
 import { readSendDiagnosticSnapshot } from '@app/walletBackend/utils/sendDiagnosticSnapshot';
@@ -112,7 +119,7 @@ const Cate20Transfer = React.lazy(
   () => import('./components/Cate20Transfer'),
 );
 
-const Send: React.FunctionComponent<SendProps> = () => {
+const Send: React.FunctionComponent<SendProps> = ({ route, navigation: tabNavigation }) => {
   const { edges, fades } = useScrollEdges({
     sides: 'top',
     surface: 'surface',
@@ -148,6 +155,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
     sendPermitNow,
     syncingStatus,
     birthday,
+    privacy,
   } = context;
   const { colors } = useTheme();
   const catecash =
@@ -162,7 +170,13 @@ const Send: React.FunctionComponent<SendProps> = () => {
   const [sendAsset, setSendAsset] = useState<
     'CATE' | 'SOL' | 'Catecoin' | 'Tokens' | undefined
   >();
-  useEffect(() => setSendAsset(undefined), [walletChainName]);
+  const [assetSearch, setAssetSearch] = useState('');
+  useEffect(() => setSendAsset(route.params?.asset), [walletChainName, route.params?.asset]);
+  useEffect(() => tabNavigation.addListener('tabPress', () => {
+    setSendAsset(undefined);
+    setAssetSearch('');
+    tabNavigation.setParams({ asset: undefined, ticker: undefined });
+  }), [tabNavigation]);
   const showFiat = fiatEligible(server, server.chainName);
   const quote = fiatQuote(zecPrice, server, server.chainName);
 
@@ -177,7 +191,11 @@ const Send: React.FunctionComponent<SendProps> = () => {
   const [sendButtonEnabled, setSendButtonEnabled] = useState<boolean>(false);
   const [maxAmount, setMaxAmount] = useState<number>(0);
   const [spendable, setSpendable] = useState<number>(0);
+  const [spendableState, setSpendableState] = useState<'checking' | 'known' | 'unavailable'>(
+    catecash ? 'checking' : 'known',
+  );
   const [fee, setFee] = useState<number>(0);
+  const [feePending, setFeePending] = useState(false);
   const [proposalPools, setProposalPools] = useState<ProposalPoolsType>({
     source: [],
     destination: [],
@@ -225,9 +243,16 @@ const Send: React.FunctionComponent<SendProps> = () => {
   // a tappable "calculation error" button that opens SendErrorSheet, which
   // lists BOTH errors (they are often the same failure, shown under each label
   // so that is explicit).
-  const showCalcError = !!(spendableBalanceLastError || proposeSendLastError);
   // Nothing to spend or a failed read turn Available red.
-  const spendableError = negativeMaxAmount || !!spendableBalanceLastError;
+  const scanIncomplete = catecash && (
+    !!syncingStatus.scan_ranges?.some(range => range.priority !== 'Scanned') ||
+    (typeof syncingStatus.total_blocks === 'number' &&
+      typeof syncingStatus.total_blocks_scanned === 'number' &&
+      syncingStatus.total_blocks_scanned < syncingStatus.total_blocks)
+  );
+  const availabilityUnknown = catecash && (scanIncomplete || spendableState !== 'known');
+  const showCalcError = !!proposeSendLastError || (!!spendableBalanceLastError && !availabilityUnknown);
+  const spendableError = !availabilityUnknown && (negativeMaxAmount || !!spendableBalanceLastError);
   const memoBytes = Utils.countMemoBytes(
     memoText,
     includeUAMemoBoolean,
@@ -257,6 +282,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
 
   const defaultValueFee = (): void => {
     setFee(0);
+    setFeePending(false);
     setProposalPools({ source: [], destination: [] });
     setProposeSendLastError('');
   };
@@ -308,7 +334,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
         defaultValueFee();
         return;
       }
-      if (amountPar === '' || validAmount !== 1) {
+      if (amountPar === '' || validAmount !== 1 || availabilityUnknown) {
         defaultValueFee();
         return;
       }
@@ -324,43 +350,55 @@ const Send: React.FunctionComponent<SendProps> = () => {
         return;
       }
 
-      let sendJson;
-
-      const sendPageStateCalculateFee = new SendPageStateClass(
-        new ToAddrClass(0),
-      );
-      sendPageStateCalculateFee.toaddr.to = addressPar;
-      sendPageStateCalculateFee.toaddr.memo = memoPar;
-      sendPageStateCalculateFee.toaddr.includeUAMemo = includeUAMemoPar;
-      sendPageStateCalculateFee.toaddr.amount = amountPar;
-
-      sendJson = await Utils.getSendManyJSON(
-        sendPageStateCalculateFee,
-        defaultUnifiedAddress,
-      );
-      // fee
+      setFee(0);
+      setFeePending(true);
+      setProposeSendLastError('');
       let proposeFee = 0;
       let proposePools: ProposalPoolsType = { source: [], destination: [] };
-      // A MAX send is proposed as a send-all: the figure the spendable
-      // balance reports is sized by zingolib's send-max proposal, which an
-      // ordinary send request for the same amount can be refused for.
-      const runPropose = isSendAllAmount(amountPar)
-        ? await sendAllPreview(
-            addressPar,
-            memoEnabled
-              ? Utils.buildMemo(
-                  memoPar,
-                  includeUAMemoPar,
-                  defaultUnifiedAddress,
-                )
-              : '',
-          )
-        : await sendPreview(JSON.stringify(sendJson));
+      let runPropose;
+      try {
+        const sendPageStateCalculateFee = new SendPageStateClass(
+          new ToAddrClass(0),
+        );
+        sendPageStateCalculateFee.toaddr.to = addressPar;
+        sendPageStateCalculateFee.toaddr.memo = memoPar;
+        sendPageStateCalculateFee.toaddr.includeUAMemo = includeUAMemoPar;
+        sendPageStateCalculateFee.toaddr.amount = amountPar;
+
+        const sendJson = await Utils.getSendManyJSON(
+          sendPageStateCalculateFee,
+          defaultUnifiedAddress,
+        );
+        // A MAX send is proposed as a send-all: the figure the spendable
+        // balance reports is sized by zingolib's send-max proposal, which an
+        // ordinary send request for the same amount can be refused for.
+        runPropose = isSendAllAmount(amountPar)
+          ? await sendAllPreview(
+              addressPar,
+              memoEnabled
+                ? Utils.buildMemo(
+                    memoPar,
+                    includeUAMemoPar,
+                    defaultUnifiedAddress,
+                  )
+                : '',
+            )
+          : await sendPreview(JSON.stringify(sendJson));
+      } catch (error) {
+        if (feeCalculationGenRef.current === generation) {
+          setProposeSendLastError(
+            error instanceof Error ? error.message : String(error),
+          );
+          setFeePending(false);
+        }
+        return;
+      }
 
       // discard result if a newer calculation (or a clear) has superseded this one
       if (feeCalculationGenRef.current !== generation) {
         return;
       }
+      setFeePending(false);
 
       if (!runPropose.ok) {
         // snack with error
@@ -408,6 +446,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
       defaultUnifiedAddress,
       validAddress,
       validAmount,
+      availabilityUnknown,
       validMemo,
       memoEnabled,
       /* added */ spendable,
@@ -431,13 +470,44 @@ const Send: React.FunctionComponent<SendProps> = () => {
       if (!addressPar || validAddress !== 1) {
         defaultValuesSpendableMaxAmount();
         setSpendableBalanceLastError('');
+        setSpendableState(scanIncomplete ? 'checking' : 'known');
         return;
       }
-      // spendable TOTAL calculated
-      let spendableBalance = spendableTotal;
+      if (scanIncomplete) {
+        setSpendableState('checking');
+        setSpendable(0);
+        setMaxAmount(0);
+        setNegativeMaxAmount(false);
+        setSpendableBalanceLastError('');
+        return;
+      }
+      setSpendableState('checking');
+      setMaxAmount(0);
+      setNegativeMaxAmount(false);
+      setSpendableBalanceLastError('');
+      const fail = (message: string) => {
+        if (spendableGenRef.current !== generation) return;
+        setSpendableBalanceLastError(message);
+        setSpendableState('unavailable');
+        setMaxAmount(0);
+      };
       const start = Date.now();
-      const runSpendableBalance =
-        await getSpendableBalanceWithAddress(addressPar);
+      const timedOut = Symbol('spendable read timeout');
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let runSpendableBalance;
+      try {
+        runSpendableBalance = await Promise.race([
+          getSpendableBalanceWithAddress(addressPar),
+          new Promise<typeof timedOut>(resolve => {
+            timer = setTimeout(() => resolve(timedOut), 60000);
+          }),
+        ]);
+      } catch (error) {
+        fail(error instanceof Error ? error.message : String(error));
+        return;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
       if (Date.now() - start > 4000) {
         console.log(
           '=========================================== > spendable balance with address - ',
@@ -447,29 +517,27 @@ const Send: React.FunctionComponent<SendProps> = () => {
       if (spendableGenRef.current !== generation) {
         return;
       }
+      if (runSpendableBalance === timedOut) {
+        fail(translate('send.balance-timeout') as string);
+        return;
+      }
       if (!runSpendableBalance.ok) {
-        // snack with error
-        setSpendableBalanceLastError(runSpendableBalance.error.message);
-      } else {
-        try {
-          const runSpendableBalanceJson: RPCSpendablebalanceType =
-            await JSON.parse(runSpendableBalance.value);
-          if (runSpendableBalanceJson.spendable_balance !== undefined) {
-            // Audit Issue K — do not log the spendable balance value.
-            spendableBalance =
-              runSpendableBalanceJson.spendable_balance / 10 ** 8;
-            setSpendableBalanceLastError('');
-          }
-        } catch (e) {
-          // snack with error
-          setSpendableBalanceLastError(
-            runSpendableBalance.value +
-              ' ' +
-              (e instanceof Error ? e.message : String(e)),
-          );
+        fail(runSpendableBalance.error.message);
+        return;
+      }
+      let spendableBalance: number;
+      try {
+        const parsed: RPCSpendablebalanceType = JSON.parse(runSpendableBalance.value);
+        if (!Number.isFinite(parsed.spendable_balance) || parsed.spendable_balance < 0) {
+          throw new Error(translate('send.balance-unavailable') as string);
         }
+        spendableBalance = parsed.spendable_balance / 10 ** 8;
+      } catch (error) {
+        fail(error instanceof Error ? error.message : String(error));
+        return;
       }
 
+      setSpendableState(scanIncomplete ? 'checking' : 'known');
       setSpendable(spendableBalance);
       // max amount
       const max = spendableBalance;
@@ -483,7 +551,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
         setNegativeMaxAmount(true);
       }
     },
-    [defaultValuesSpendableMaxAmount, spendableTotal, validAddress],
+    [defaultValuesSpendableMaxAmount, scanIncomplete, translate, validAddress],
   );
 
   const updateToField = async (
@@ -582,7 +650,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
     if (!addressText.toLowerCase().startsWith(GlobalConst.zcash)) {
       calculateSpendableBalance(addressText);
     }
-  }, [calculateSpendableBalance, addressText]);
+  }, [calculateSpendableBalance, addressText, scanIncomplete]);
 
   useEffect(() => {
     const getMemoEnabled = async (
@@ -657,6 +725,8 @@ const Send: React.FunctionComponent<SendProps> = () => {
       if (amountText !== '') {
         if (isNaN(Utils.parseStringLocaleToNumberFloat(amountText))) {
           setValidAmount(-1); // invalid number
+        } else if (availabilityUnknown) {
+          setValidAmount(0);
         } else {
           if (
             Utils.parseStringLocaleToNumberFloat(amountText) >= 0 &&
@@ -686,6 +756,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
     spendable,
     fee,
     maxAmount,
+    availabilityUnknown,
     defaultUnifiedAddress,
   ]);
 
@@ -695,6 +766,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
       // you always will get `dust` error.
       validAddress === 1 &&
         validAmount === 1 &&
+        !availabilityUnknown &&
         validMemo !== -1 &&
         fee > 0 &&
         maxAmount > 0 &&
@@ -708,6 +780,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
     amountText,
     validAddress,
     validAmount,
+    availabilityUnknown,
     validMemo,
     fee,
     maxAmount,
@@ -1032,29 +1105,31 @@ const Send: React.FunctionComponent<SendProps> = () => {
                     onPress={() => {
                       Keyboard.dismiss();
                       setSendAsset(undefined);
+                      tabNavigation.setParams({ asset: undefined, ticker: undefined });
                     }}
                     testID="send.change-asset"
                   />
                 )}
                 {chooseAsset && !sendAsset ? (
                   <View style={{ gap: space16 }}>
-                    <Text variant="bodySmall" tone="muted">
-                      Choose the asset to send.
-                    </Text>
-                    {(mainnetCatecash ? ['CATE', 'Catecoin', 'SOL'] as const : ['CATE', 'Tokens'] as const).map(asset => (
-                      <Card
-                        key={asset}
-                        onPress={() => setSendAsset(asset)}
-                        testID={`send.asset.${asset}`}
-                      >
-                        <Text variant="bodyStrong">{asset}</Text>
-                        <Text variant="bodySmall" tone="muted">
-                          {asset === 'CATE'
-                            ? `Catecash ${mainnetCatecash ? 'Mainnet' : 'Devnet'}`
-                            : asset === 'Tokens' ? 'Catecash Devnet' : 'Solana Mainnet'}
-                        </Text>
+                    <SearchField value={assetSearch} onChangeText={setAssetSearch}
+                      placeholder={translate('swap.assets-search') as string} testID="send.asset-search"
+                      clearLabel={translate('clear') as string} />
+                    {`CATE Catecash ${mainnetCatecash ? 'Mainnet' : 'Devnet'}`.toLowerCase().includes(assetSearch.trim().toLowerCase()) && (
+                      <Card flush>
+                        <ListRow title="CATE"
+                          subtitle={`Catecash ${translate(`settings.value-chainname-${walletChainName}`) as string}`}
+                          leading={<ChainLogo chain="CATE" size={36} />}
+                          trailing={<Text variant="bodyStrong">{privacy ? '••••' : totalBalance?.catecashAtomic ? formatAtomicAmount(totalBalance.catecashAtomic.total) : '—'}</Text>}
+                          onPress={() => { setSendAsset('CATE'); setAssetSearch(''); }} testID="send.asset.CATE" />
                       </Card>
-                    ))}
+                    )}
+                    <View style={{ marginHorizontal: -space20 }}>
+                      {mainnetCatecash && <SolanaHomeBalances filter={assetSearch}
+                        onSelect={asset => { setSendAsset(asset); setAssetSearch(''); }} />}
+                      {devnetCatecash && <Cate20Balances filter={assetSearch}
+                        onSelect={ticker => { tabNavigation.setParams({ asset: 'Tokens', ticker }); setSendAsset('Tokens'); setAssetSearch(''); }} />}
+                    </View>
                   </View>
                 ) : mainnetCatecash && (sendAsset === 'SOL' || sendAsset === 'Catecoin') ? (
                   <React.Suspense
@@ -1068,7 +1143,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
                   </React.Suspense>
                 ) : devnetCatecash && sendAsset === 'Tokens' ? (
                   <React.Suspense fallback={<Text variant="bodySmall" tone="muted">Loading tokens…</Text>}>
-                    <Cate20Transfer />
+                    <Cate20Transfer initialTicker={route.params?.ticker} />
                   </React.Suspense>
                 ) : (
                   <>
@@ -1147,9 +1222,13 @@ const Send: React.FunctionComponent<SendProps> = () => {
                               ) || 0,
                             )} ${info.currencyName}`
                       }
-                      available={`${formatAmount(maxAmount)} ${info.currencyName}`}
+                      available={availabilityUnknown ? `— ${info.currencyName}` : `${formatAmount(maxAmount)} ${info.currencyName}`}
                       availableError={spendableError}
                       onMax={() => {
+                        if (availabilityUnknown) {
+                          calculateSpendableBalance(addressText);
+                          return;
+                        }
                         if (spendableBalanceLastError || proposeSendLastError) {
                           sendErrorSheetRef.current?.present();
                           return;
@@ -1177,6 +1256,11 @@ const Send: React.FunctionComponent<SendProps> = () => {
                       onFocus={() => setFocusedField('amount')}
                       onBlur={() => setFocusedField('none')}
                     />
+                    {availabilityUnknown && (
+                      <Text testID="send.balance.status" variant="bodySmall" tone="muted" style={{ marginTop: space8 }}>
+                        {translate(scanIncomplete ? 'send.balance-syncing' : spendableState === 'unavailable' ? 'send.balance-unavailable' : 'send.balance-checking') as string}
+                      </Text>
+                    )}
                     {validAmount < 0 && (
                       <View
                         style={{
@@ -1210,7 +1294,7 @@ const Send: React.FunctionComponent<SendProps> = () => {
                       </View>
                     )}
                     {catecash &&
-                      (validAmount < 0 || showCalcError) && (
+                      (availabilityUnknown || validAmount < 0 || showCalcError) && (
                         <View style={{ marginTop: space8 }}>
                           <Button
                             variant="text"
@@ -1220,7 +1304,9 @@ const Send: React.FunctionComponent<SendProps> = () => {
                             disabled={reportBusy}
                             onPress={async () => {
                               setReportBusy(true);
-                              const native = await readSendDiagnosticSnapshot();
+                              const native = await readSendDiagnosticSnapshot(
+                                server.kind === 'remote' ? server.uri : undefined,
+                              );
                               Clipboard.setString(
                                 sendReport({
                                   at: new Date().toISOString(),
@@ -1234,6 +1320,10 @@ const Send: React.FunctionComponent<SendProps> = () => {
                                   pendingTransfer: somePending,
                                   mixnet: mixnetView,
                                   available: maxAmount,
+                                  availableStatus: scanIncomplete ? 'syncing' : spendableState,
+                                  recipientStatus: !addressText ? 'empty' : validAddress === 1 ? 'valid' : validAddress === -1 ? 'invalid' : 'checking',
+                                  amountValid: validAmount === 1,
+                                  feePending,
                                   spendableError: !!spendableBalanceLastError,
                                   proposalError: !!proposeSendLastError,
                                   native,
@@ -1408,6 +1498,8 @@ const Send: React.FunctionComponent<SendProps> = () => {
                           }
                           variant="primary"
                           title={translate('send.review') as string}
+                          busy={feePending}
+                          accessibilityLabel={feePending ? `${translate('migrationsending.status-calculating') as string}: ${translate('send.review') as string}` : undefined}
                           disabled={!sendButtonEnabled}
                           onPress={async () => {
                             setSendButtonEnabled(false);
@@ -1448,6 +1540,13 @@ const Send: React.FunctionComponent<SendProps> = () => {
                 )}
               </View>
             </KeyboardAwareScrollView>
+            {chooseAsset && !sendAsset && (
+              <View style={{ paddingHorizontal: space20, paddingBottom: TAB_BAR_CLEARANCE + space8 }}>
+                <Button variant="secondary" title={translate('close') as string}
+                  onPress={() => { Keyboard.dismiss(); setAssetSearch(''); tabNavigation.navigate(Route.History); }}
+                  testID="send.asset-close" />
+              </View>
+            )}
             {fades}
           </AppSheet>
         )}

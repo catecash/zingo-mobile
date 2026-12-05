@@ -28,6 +28,7 @@ const CHAIN_ICONS: Record<string, ImageSourcePropType> = {
   BSC: require('../../assets/chains/bsc.png'),
   BTC: require('../../assets/chains/btc.png'),
   CATE: require('../../assets/catecash/cat-icon.webp'),
+  CATECOIN: require('../../assets/catecash/catecoin-token.png'),
   CRO: require('../../assets/chains/cro.png'),
   DASH: require('../../assets/chains/dash.png'),
   DOGE: require('../../assets/chains/doge.png'),

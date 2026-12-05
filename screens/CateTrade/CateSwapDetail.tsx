@@ -101,7 +101,7 @@ const CateSwapDetail: React.FunctionComponent<Props> = ({ navigation, route }) =
   return (
     <View style={[styles.root, { backgroundColor: colors.bgCanvas }]}>
       <Header title="Swap details" closeScreen={() => navigation.goBack()} noBalance noPriceRow />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {record ? (
           <>
             <Card>

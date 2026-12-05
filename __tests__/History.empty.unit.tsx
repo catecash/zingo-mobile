@@ -30,6 +30,26 @@ const props: HomeTabScreenProps<'History'> = {
 describe('History when the wallet has no activity', () => {
   beforeEach(() => {
     (useNavigation as jest.Mock).mockReturnValue(mockNavigation);
+    mockNavigation.navigate.mockClear();
+  });
+
+  test('Tests that a spendable asset opens Send when its row is pressed.', async () => {
+    const state = {
+      ...defaultAppContextLoaded,
+      valueTransfers: [],
+      addresses: mockAddresses,
+      translate: mockTranslate,
+      info: mockInfo,
+      totalBalance: mockTotalBalance,
+    };
+    const screen = render(
+      <ContextAppLoadedProvider value={state}>
+        <History {...props} />
+      </ContextAppLoadedProvider>,
+    );
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('home.asset.native'));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(Route.Send, undefined);
   });
 
   test('Tests that the sprout and Receive ZEC show, with no filters, when the wallet has no transfers', async () => {
@@ -57,8 +77,12 @@ describe('History when the wallet has no activity', () => {
   });
 
   test('Tests that a Catecash build offers a CATE wallet when the open wallet uses ZEC', async () => {
-    const catecash = jest.spyOn(ZingoAppData, 'isCatecashApp').mockReturnValue(true);
-    const addWallet = jest.spyOn(walletNavigation, 'navigateWallet').mockImplementation(() => {});
+    const catecash = jest
+      .spyOn(ZingoAppData, 'isCatecashApp')
+      .mockReturnValue(true);
+    const addWallet = jest
+      .spyOn(walletNavigation, 'navigateWallet')
+      .mockImplementation(() => {});
     const state = {
       ...defaultAppContextLoaded,
       valueTransfers: [],

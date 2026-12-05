@@ -567,8 +567,13 @@ button 32, field 48, row 56, chip 32.
 
 **The top of the app.** The top bar (menu, the Nym icon in the middle,
 Messages) is the only part of the `Header` that every tab shows. Home adds the
-balance block (Total balance with the eye, the amount, fiat, the sync line)
-and the notice stack.
+balance block (Total balance with the eye, the amount, fiat, the sync line),
+the Send, Swap and Receive action tiles, a token list with each network named,
+and the notice stack. The asset list scrolls within a capped area when the
+wallet holds many tokens. A spendable asset row opens Send with that asset
+selected. The activity sheet opens beneath the home content.
+The Send asset picker searches the available coins and networks. Its Close
+button stays below the list.
 
 **Panels.**
 - Home's panel (History) has its stops and can be dragged over the balance.
