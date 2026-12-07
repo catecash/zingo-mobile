@@ -343,6 +343,8 @@
     "section-preferences": "Настройки",
     "section-privacysecurity": "Конфиденциальность и безопасность",
     "section-networkadvanced": "Сеть и расширенные",
+    "dex-fee-title": "Сетевая комиссия сделки",
+    "dex-fee-automatic": "Автоматически",
     "section-other": "Прочее",
     "recoveryinfo-notstored-seed": "Начальная фраза этого кошелька не сохранена на этом устройстве. Убедитесь, что она у вас записана.",
     "recoveryinfo-notstored-ufvk": "Ключ просмотра этого кошелька не сохранён на этом устройстве. Убедитесь, что он у вас записан.",

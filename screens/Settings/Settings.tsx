@@ -668,6 +668,16 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
           {section(
             'settings.section-networkadvanced',
             <>
+              {walletChainName === ChainNameEnum.catecashDevnetChainName && (
+                <View style={rowStyle(false)} testID="settings.dex-fee">
+                  <Text variant="bodyStrong">
+                    {translate('settings.dex-fee-title') as string}
+                  </Text>
+                  <Text variant="body" tone="muted">
+                    {translate('settings.dex-fee-automatic') as string}
+                  </Text>
+                </View>
+              )}
               {walletChainName === ChainNameEnum.catecashMainnetChainName && !readOnly && (
                 <View style={rowStyle(true)}>
                   <View style={{ flex: 1, paddingRight: space12 }}>

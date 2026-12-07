@@ -343,6 +343,8 @@
     "section-preferences": "Preferências",
     "section-privacysecurity": "Privacidade e Segurança",
     "section-networkadvanced": "Rede e Avançado",
+    "dex-fee-title": "Taxa de rede da negociação",
+    "dex-fee-automatic": "Automática",
     "section-other": "Outros",
     "recoveryinfo-notstored-seed": "A frase de recuperação desta carteira não está armazenada neste dispositivo. Certifique-se de tê-la anotada.",
     "recoveryinfo-notstored-ufvk": "A chave de visualização desta carteira não está armazenada neste dispositivo. Certifique-se de tê-la anotada.",

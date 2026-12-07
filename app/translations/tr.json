@@ -343,6 +343,8 @@
     "section-preferences": "Tercihler",
     "section-privacysecurity": "Gizlilik ve Güvenlik",
     "section-networkadvanced": "Ağ ve Gelişmiş",
+    "dex-fee-title": "İşlem ağ ücreti",
+    "dex-fee-automatic": "Otomatik",
     "section-other": "Diğer",
     "recoveryinfo-notstored-seed": "Bu cüzdanın tohum ifadesi bu cihazda saklanmıyor. Bir yere yazdığınızdan emin olun.",
     "recoveryinfo-notstored-ufvk": "Bu cüzdanın görüntüleme anahtarı bu cihazda saklanmıyor. Bir yere yazdığınızdan emin olun.",

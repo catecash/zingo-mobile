@@ -87,7 +87,6 @@ export default function Cate20Buy() {
           onPress={() => { setSelected(undefined); setTrade(undefined); }} testID="cate20.dex.buy.back" />
         <Text variant="bodyStrong">{selected.intent.amount} {selected.intent.ticker} {t('base-units')}</Text>
         <Text variant="bodySmall">{t('price')}: {selected.intent.priceCatemoto} catemoto</Text>
-        <Text variant="bodySmall">{t('fee')}</Text>
         <Text variant="bodySmall">{t('expiry')}: {selected.intent.expiryHeight}</Text>
         <Text variant="bodySmall">{t('seller')}:</Text>
         <Text variant="address" selectable>{selected.seller}</Text>

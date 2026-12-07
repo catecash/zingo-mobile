@@ -343,6 +343,8 @@
     "section-preferences": "Preferencias",
     "section-privacysecurity": "Privacidad y Seguridad",
     "section-networkadvanced": "Red y Avanzado",
+    "dex-fee-title": "Comisión de red de intercambio",
+    "dex-fee-automatic": "Automática",
     "section-other": "Otros",
     "recoveryinfo-notstored-seed": "La frase semilla de este monedero no está almacenada en este dispositivo. Asegúrate de tenerla apuntada.",
     "recoveryinfo-notstored-ufvk": "La clave de visualización de este monedero no está almacenada en este dispositivo. Asegúrate de tenerla apuntada.",
