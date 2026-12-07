@@ -75,7 +75,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
   });
 
   const load = useCallback(async (): Promise<TokenSnapshot> => {
-    const [next, saved] = await Promise.all([cate20Accounts(owners), AsyncStorage.getItem(pendingKey)]);
+    const [next, saved] = await Promise.all([cate20Accounts(server.chainName, owners), AsyncStorage.getItem(pendingKey)]);
     if (!saved) return { accounts: next };
     const held: Pending = JSON.parse(saved);
     const owner = next.find(account => account.address === held.source);
@@ -84,7 +84,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
       return { accounts: next, confirmed: held.txid };
     }
     return { accounts: next, pending: held };
-  }, [owners, pendingKey]);
+  }, [owners, pendingKey, server.chainName]);
 
   const show = (snapshot: TokenSnapshot) => {
     setAccounts(snapshot.accounts);
