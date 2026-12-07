@@ -16,6 +16,7 @@ import type { Cate20DexClientFailure, Cate20DexFillSubmission,
   Cate20DexIntentSubmissionResult, Cate20DexOpenSignedOfferRow,
   Cate20DexReadyIntent } from '@app/services/cate20Dex';
 import { parseCate20Intent } from '@app/services/cate20';
+import SettingsFileImpl from '@app/services/SettingsFileImpl';
 import { RPCSendProposeType } from '@app/walletBackend/types/RPCSendProposeType';
 import { RPCSendType } from '@app/walletBackend/types/RPCSendType';
 import { WalletBackendConfig } from '@app/walletBackend/config/WalletBackendConfig';
@@ -347,6 +348,17 @@ export class TransactionService {
     if (listing.kind === 'error') return listing;
     const ready = await readyDexIntent(args.chain, listing.data.intent.txid);
     if (ready.kind === 'error') return ready;
+    let customFee: string | undefined;
+    try {
+      customFee = (await SettingsFileImpl.readSettings()).dexTradeFeeCatemoto;
+    } catch {
+      return { kind: 'error', code: 'InvalidInput' };
+    }
+    if (customFee && (!/^[1-9][0-9]*$/.test(customFee) ||
+      BigInt(customFee) > 2n ** 64n - 1n))
+      return { kind: 'error', code: 'InvalidInput' };
+    if (customFee && typeof RPCModule.cate20DexCompleteFillWithFee !== 'function')
+      return { kind: 'error', code: 'InvalidInput' };
     await this.syncCoordinator.clearTimers();
     this.setInSend(true);
     this.config.keepAwake(true);
@@ -354,9 +366,13 @@ export class TransactionService {
       return await withSyncStopped(async () => {
         let fillJson: string;
         try {
-          fillJson = await RPCModule.cate20DexCompleteFill(
-            args.source, ready.raw, JSON.stringify(listing.data.offer),
-          );
+          fillJson = customFee
+            ? await RPCModule.cate20DexCompleteFillWithFee(
+              args.source, ready.raw, JSON.stringify(listing.data.offer), customFee,
+            )
+            : await RPCModule.cate20DexCompleteFill(
+              args.source, ready.raw, JSON.stringify(listing.data.offer),
+            );
         } catch (rejection) {
           return { kind: 'error' as const, code: toFfiError(rejection).code };
         }

@@ -1892,6 +1892,16 @@ class RPCModule: NSObject {
       }
   }
 
+  @objc(cate20DexCompleteFillWithFee:readyIntentJson:signedOfferJson:feeCatemoto:resolve:reject:)
+  func cate20DexCompleteFillWithFee(_ source: String, readyIntentJson: String, signedOfferJson: String, feeCatemoto: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of {
+          let fee = try FfiArgs.requiredU64(feeCatemoto, name: "feeCatemoto")
+          return try ZingoBindings.cate20DexCompleteFillWithFee(source: source, readyIntentJson: readyIntentJson, signedOfferJson: signedOfferJson, feeCatemoto: fee)
+        }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
   @objc(catecashSwapPrepare:request:resolve:reject:)
   func catecashSwapPrepare(_ address: String, request: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
       DispatchQueue.global(qos: .userInitiated).async {

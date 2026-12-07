@@ -332,6 +332,13 @@ RCT_EXTERN_METHOD(cate20DexCompleteFill:
                   signedOfferJson:(NSString)signedOfferJson
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cate20DexCompleteFillWithFee:
+    (NSString)source
+                  readyIntentJson:(NSString)readyIntentJson
+                  signedOfferJson:(NSString)signedOfferJson
+                  feeCatemoto:(NSString)feeCatemoto
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(catecashSwapPrepare:
     (NSString)address
                   request:(NSString)request

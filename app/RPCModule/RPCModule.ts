@@ -148,6 +148,7 @@ interface RPCModuleAPI {
     priceCatemoto: string, expiryHeight: number, anchorCatemoto: string): Promise<string>;
   cate20DexSignOffer(source: string, readyIntentJson: string): Promise<string>;
   cate20DexCompleteFill(source: string, readyIntentJson: string, signedOfferJson: string): Promise<string>;
+  cate20DexCompleteFillWithFee(source: string, readyIntentJson: string, signedOfferJson: string, feeCatemoto: string): Promise<string>;
   catecashSwapPrepare(address: string, request: string): Promise<string>;
   catecashSwapClaim(address: string, request: string): Promise<string>;
   catecashSwapLock(request: string): Promise<string>;

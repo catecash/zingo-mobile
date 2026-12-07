@@ -1,6 +1,11 @@
 jest.mock('@app/RPCModule', () => ({
   __esModule: true,
-  default: { cate20DexSignOffer: jest.fn(), cate20DexCompleteFill: jest.fn() },
+  default: { cate20DexSignOffer: jest.fn(), cate20DexCompleteFill: jest.fn(),
+    cate20DexCompleteFillWithFee: jest.fn() },
+}));
+jest.mock('@app/services/SettingsFileImpl', () => ({
+  __esModule: true,
+  default: { readSettings: jest.fn() },
 }));
 jest.mock('@app/services/cate20', () => ({ parseCate20Intent: jest.fn() }));
 jest.mock('@app/services/cate20Dex', () => ({
@@ -17,6 +22,7 @@ jest.mock('@app/walletBackend/utils/syncBracket', () => ({
 
 import { ChainNameEnum } from '@app/AppState';
 import RPCModule from '@app/RPCModule';
+import SettingsFileImpl from '@app/services/SettingsFileImpl';
 import { parseCate20Intent } from '@app/services/cate20';
 import { cate20DexBroadcastFill, cate20DexFullSignedOffer, cate20DexIntentReady,
   cate20DexPublishedOffer, parseCate20DexCompletedFill,
@@ -25,6 +31,8 @@ import { TransactionService } from '@app/walletBackend/modules/TransactionServic
 
 const nativeSign = RPCModule.cate20DexSignOffer as jest.Mock;
 const nativeFill = RPCModule.cate20DexCompleteFill as jest.Mock;
+const nativeFillWithFee = RPCModule.cate20DexCompleteFillWithFee as jest.Mock;
+const readSettings = SettingsFileImpl.readSettings as jest.Mock;
 const ready = cate20DexIntentReady as jest.Mock;
 const fullOffer = cate20DexFullSignedOffer as jest.Mock;
 const published = cate20DexPublishedOffer as jest.Mock;
@@ -47,9 +55,21 @@ function service() {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  readSettings.mockResolvedValue({});
   ready.mockResolvedValue({ httpStatus: 200, body: rawReady });
   parseIntent.mockReturnValue(accepted);
   fullOffer.mockResolvedValue({ kind: 'signedOffer', data: { intent: accepted, offer } });
+});
+
+it('uses the saved custom fee through the native call', async () => {
+  readSettings.mockResolvedValue({ dexTradeFeeCatemoto: '10000' });
+  nativeFillWithFee.mockResolvedValue(JSON.stringify({ buyer, rawHex: 'aabb' }));
+  parseFill.mockReturnValue({ buyer, rawHex: 'aabb' });
+  broadcast.mockResolvedValue({ kind: 'fillBroadcast', data: { id } });
+  await service().backend.completeCate20DexFill(args);
+  expect(nativeFillWithFee).toHaveBeenCalledWith('seller', JSON.stringify(rawReady),
+    JSON.stringify(offer), '10000');
+  expect(nativeFill).not.toHaveBeenCalled();
 });
 
 it('signs the original accepted intent JSON and submits the native offer', async () => {
