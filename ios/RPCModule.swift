@@ -1828,6 +1828,13 @@ class RPCModule: NSObject {
       }
   }
 
+  @objc(sendCate20Deploy:ticker:resolve:reject:)
+  func sendCate20Deploy(_ source: String, ticker: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of { try ZingoBindings.sendCate20Deploy(source: source, ticker: ticker) }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
   @objc(catecashSwapPrepare:request:resolve:reject:)
   func catecashSwapPrepare(_ address: String, request: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
       DispatchQueue.global(qos: .userInitiated).async {

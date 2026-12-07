@@ -138,7 +138,7 @@ import {
   closeOptionsPanel,
   OptionsPanelProvider,
 } from '@app/context/optionsPanel';
-import type { Cate20SendArgs, SwapDepositArgs } from '@app/walletBackend';
+import type { Cate20DeployArgs, Cate20SendArgs, SwapDepositArgs } from '@app/walletBackend';
 import { RPCSyncStatusType } from '@app/walletBackend/types/RPCSyncStatusType';
 import { rescanStep } from '@app/walletBackend/utils/syncProgress';
 import { RPCUfvkType } from '@app/walletBackend/types/RPCUfvkType';
@@ -755,6 +755,7 @@ export class LoadedAppClass extends Component<
       sendTransaction: this.sendTransaction,
       sendSwapDeposit: this.sendSwapDeposit,
       sendCate20Transfer: this.sendCate20Transfer,
+      sendCate20Deploy: this.sendCate20Deploy,
       resumeSwapDeposit: this.resumeSwapDeposit,
       setServerOption: this.setServerOption,
       switchServerForRetry: this.switchServerForRetry,
@@ -1639,6 +1640,9 @@ export class LoadedAppClass extends Component<
 
   sendCate20Transfer = (args: Cate20SendArgs): Promise<SendOutcome<string>> =>
     sendWhenPermitted(this.sendPermitNow, () => this.rpc.sendCate20Transfer(args));
+
+  sendCate20Deploy = (args: Cate20DeployArgs): Promise<SendOutcome<string>> =>
+    sendWhenPermitted(this.sendPermitNow, () => this.rpc.sendCate20Deploy(args));
 
   resumeSwapDeposit = (): Promise<string[]> => this.rpc.resumeSwapDeposit();
 
@@ -2563,6 +2567,7 @@ export class LoadedAppClass extends Component<
       sendTransaction: this.sendTransaction,
       sendSwapDeposit: this.sendSwapDeposit,
       sendCate20Transfer: this.sendCate20Transfer,
+      sendCate20Deploy: this.sendCate20Deploy,
       resumeSwapDeposit: this.resumeSwapDeposit,
       setServerOption: this.setServerOption,
       switchServerForRetry: this.switchServerForRetry,

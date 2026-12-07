@@ -69,6 +69,7 @@ export const defaultAppContextLoaded: AppContextLoaded = {
   sendTransaction: async () => ({ kind: 'sent', receipt: '' }),
   sendSwapDeposit: async () => [],
   sendCate20Transfer: async () => ({ kind: 'error', errorKey: 'loadedapp.connection-error' }),
+  sendCate20Deploy: async () => ({ kind: 'error', errorKey: 'loadedapp.connection-error' }),
   resumeSwapDeposit: async () => [],
   setServerOption: async () => ({ kind: 'ok' }),
   switchServerForRetry: async () => {},

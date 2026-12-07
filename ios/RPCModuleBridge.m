@@ -297,6 +297,11 @@ RCT_EXTERN_METHOD(sendCate20Transfer:
                   recipient:(NSString)recipient
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(sendCate20Deploy:
+    (NSString)source
+                  ticker:(NSString)ticker
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(catecashSwapPrepare:
     (NSString)address
                   request:(NSString)request

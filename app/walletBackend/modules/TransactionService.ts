@@ -20,6 +20,7 @@ import {
 import { toFfiError } from '@app/walletBackend/ffi';
 import { SyncCoordinator } from './SyncCoordinator';
 import { withSyncStopped } from '@app/walletBackend/utils/syncBracket';
+import { doSave } from '@app/walletBackend/utils/walletUtils';
 import { Buffer } from 'buffer';
 
 // What a swap deposit needs: where, how much, and the memo or source address
@@ -39,6 +40,8 @@ export type Cate20SendArgs = {
   nonce: string;
   recipient: string;
 };
+
+export type Cate20DeployArgs = { source: string; ticker: string };
 
 export class TransactionService {
   config: WalletBackendConfig;
@@ -205,6 +208,22 @@ export class TransactionService {
       return await withSyncStopped(() => RPCModule.sendCate20Transfer(
         args.source, args.ticker, args.amount, args.nonce, args.recipient,
       ));
+    } finally {
+      await this.syncCoordinator.configure();
+      this.setInSend(false);
+    }
+  }
+
+  async sendCate20Deploy(args: Cate20DeployArgs): Promise<string> {
+    await this.syncCoordinator.clearTimers();
+    this.setInSend(true);
+    this.config.keepAwake(true);
+    try {
+      return await withSyncStopped(async () => {
+        const receipt = await RPCModule.sendCate20Deploy(args.source, args.ticker);
+        await doSave();
+        return receipt;
+      });
     } finally {
       await this.syncCoordinator.configure();
       this.setInSend(false);
