@@ -6,6 +6,7 @@ export enum SettingsNameEnum {
   biometrics = 'biometrics',
   selectServer = 'selectServer',
   blockExplorer = 'blockExplorer',
+  dexTradeFeeCatemoto = 'dexTradeFeeCatemoto',
 
   // internal management
   firstInstall = 'firstInstall',

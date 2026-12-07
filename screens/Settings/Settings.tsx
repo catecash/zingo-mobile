@@ -33,6 +33,7 @@ import {
 import Text from '@ui/primitives/Text';
 import Card from '@ui/widgets/Card';
 import Button from '@ui/primitives/Button';
+import TextField from '@ui/primitives/TextField';
 import { AppDrawerParamList } from '@app/types';
 import { ContextAppLoaded } from '@app/context';
 
@@ -43,7 +44,9 @@ import {
   GlobalConst,
   Route,
   BlockExplorerEnum,
+  SettingsNameEnum,
 } from '@app/AppState';
+import SettingsFileImpl from '@app/services/SettingsFileImpl';
 import { fetchWallet } from '@app/walletBackend';
 import {
   DeviceSecurityProbe,
@@ -150,6 +153,37 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
   const [solanaBusy, setSolanaBusy] = useState(false);
   const [solanaReady, setSolanaReady] = useState(false);
   const [solanaError, setSolanaError] = useState('');
+  const [dexFeeMode, setDexFeeMode] = useState<'automatic' | 'custom'>('automatic');
+  const [dexFeeDraft, setDexFeeDraft] = useState('');
+  const [dexFeeBusy, setDexFeeBusy] = useState(false);
+  const [dexFeeError, setDexFeeError] = useState('');
+
+  useEffect(() => {
+    if (walletChainName !== ChainNameEnum.catecashDevnetChainName) return;
+    SettingsFileImpl.readSettings().then(settings => {
+      const fee = settings.dexTradeFeeCatemoto || '';
+      setDexFeeMode(fee ? 'custom' : 'automatic');
+      setDexFeeDraft(fee);
+    }).catch(() => setDexFeeError(translate('settings.dex-fee-save-error') as string));
+  }, [walletChainName, translate]);
+
+  const saveDexFee = async (fee: string) => {
+    if (fee && (!/^[1-9][0-9]*$/.test(fee) || BigInt(fee) > 2n ** 64n - 1n)) {
+      setDexFeeError(translate('settings.dex-fee-invalid') as string);
+      return;
+    }
+    setDexFeeBusy(true);
+    setDexFeeError('');
+    try {
+      await SettingsFileImpl.writeSettings(SettingsNameEnum.dexTradeFeeCatemoto, fee);
+      setDexFeeMode(fee ? 'custom' : 'automatic');
+      setDexFeeDraft(fee);
+    } catch {
+      setDexFeeError(translate('settings.dex-fee-save-error') as string);
+    } finally {
+      setDexFeeBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (walletChainName !== ChainNameEnum.catecashMainnetChainName || readOnly) return;
@@ -669,13 +703,29 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
             'settings.section-networkadvanced',
             <>
               {walletChainName === ChainNameEnum.catecashDevnetChainName && (
-                <View style={rowStyle(false)} testID="settings.dex-fee">
+                <View style={{ ...rowStyle(false), alignItems: 'stretch', gap: space8 }} testID="settings.dex-fee">
                   <Text variant="bodyStrong">
                     {translate('settings.dex-fee-title') as string}
                   </Text>
-                  <Text variant="body" tone="muted">
-                    {translate('settings.dex-fee-automatic') as string}
-                  </Text>
+                  <Button variant={dexFeeMode === 'automatic' ? 'primary' : 'secondary'}
+                    title={translate('settings.dex-fee-automatic') as string}
+                    disabled={dexFeeBusy} onPress={() => { saveDexFee(''); }}
+                    testID="settings.dex-fee.automatic" />
+                  {Platform.OS === 'ios' && <Button variant={dexFeeMode === 'custom' ? 'primary' : 'secondary'}
+                    title={translate('settings.dex-fee-custom') as string}
+                    disabled={dexFeeBusy} onPress={() => setDexFeeMode('custom')}
+                    testID="settings.dex-fee.custom" />}
+                  {Platform.OS === 'ios' && dexFeeMode === 'custom' && <>
+                    <TextField label={translate('settings.dex-fee-amount') as string}
+                      value={dexFeeDraft} onChangeText={setDexFeeDraft}
+                      keyboardType="number-pad" testID="settings.dex-fee.amount"
+                      helper={translate('settings.dex-fee-help') as string} />
+                    <Button variant="secondary" title={translate('settings.dex-fee-save') as string}
+                      onPress={() => { saveDexFee(dexFeeDraft); }}
+                      disabled={dexFeeBusy || !dexFeeDraft} busy={dexFeeBusy}
+                      testID="settings.dex-fee.save" />
+                  </>}
+                  {!!dexFeeError && <Text variant="bodySmall" tone="warning">{dexFeeError}</Text>}
                 </View>
               )}
               {walletChainName === ChainNameEnum.catecashMainnetChainName && !readOnly && (
