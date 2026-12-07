@@ -36,6 +36,7 @@
     "invalid-offer-id": "O ID da oferta é inválido.",
     "offer-not-found": "Esta oferta não foi encontrada.",
     "request-rejected": "A DEX rejeitou a solicitação de negociação.",
+    "active-intent": "Uma intenção de venda anterior para este token ainda está ativa neste endereço. Aguarde até que expire antes de criar outra.",
     "invalid-status": "A DEX retornou dados de status da negociação inválidos.",
     "invalid-response": "A DEX retornou dados inválidos.",
     "unavailable": "A DEX está indisponível. Tente novamente."

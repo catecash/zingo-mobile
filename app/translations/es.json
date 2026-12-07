@@ -36,6 +36,7 @@
     "invalid-offer-id": "El identificador de la oferta no es válido.",
     "offer-not-found": "No se encontró esta oferta.",
     "request-rejected": "El DEX rechazó la solicitud de operación.",
+    "active-intent": "Una intención de venta anterior para este token sigue activa en esta dirección. Espera a que caduque antes de crear otra.",
     "invalid-status": "El DEX devolvió datos de estado de la operación no válidos.",
     "invalid-response": "El DEX devolvió datos no válidos.",
     "unavailable": "El DEX no está disponible. Inténtalo de nuevo."

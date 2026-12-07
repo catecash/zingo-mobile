@@ -65,6 +65,7 @@
     "invalid-offer-id": "Invalid offer ID.",
     "offer-not-found": "This offer was not found.",
     "request-rejected": "The DEX rejected the trade request.",
+    "active-intent": "An earlier sale intent for this token is still active at this address. Wait for it to expire before creating another.",
     "invalid-status": "The DEX returned invalid trade status data.",
     "invalid-response": "The DEX returned invalid data.",
     "unavailable": "The DEX is unavailable. Try again."

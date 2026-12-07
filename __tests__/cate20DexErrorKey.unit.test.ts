@@ -9,6 +9,7 @@ it.each([
   ['DexInvalidSignature', 'cate20-dex.invalid-signature'],
   ['DexInsufficientFunds', 'cate20-dex.insufficient-funds'],
   ['broadcast_unknown', 'cate20-dex.broadcast-unknown'],
+  ['active_intent', 'cate20-dex.active-intent'],
 ] as const)('maps %s to a display key', (code, key) => {
   expect(cate20DexErrorKey(code)).toBe(key);
 });

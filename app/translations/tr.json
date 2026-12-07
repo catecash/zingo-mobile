@@ -36,6 +36,7 @@
     "invalid-offer-id": "Teklif kimliği geçersiz.",
     "offer-not-found": "Bu teklif bulunamadı.",
     "request-rejected": "DEX işlem isteğini reddetti.",
+    "active-intent": "Bu adreste bu token için önceki satış niyeti hâlâ etkin. Yeni bir tane oluşturmadan önce süresinin dolmasını bekleyin.",
     "invalid-status": "DEX geçersiz işlem durumu verisi döndürdü.",
     "invalid-response": "DEX geçersiz veri döndürdü.",
     "unavailable": "DEX kullanılamıyor. Tekrar deneyin."

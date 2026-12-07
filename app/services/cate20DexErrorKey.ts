@@ -4,6 +4,7 @@ import type { Cate20DexClientErrorCode, Cate20DexIntentSubmissionErrorCode } fro
 export type Cate20DexErrorKey =
   | 'cate20-dex.invalid-terms'
   | 'cate20-dex.relay-stale'
+  | 'cate20-dex.active-intent'
   | 'cate20-intent.not-found'
   | 'cate20-dex.intent-expired'
   | 'cate20-dex.intent-not-ready'
@@ -23,6 +24,7 @@ export function cate20DexErrorKey(
     case 'DexInvalidTerms': return 'cate20-dex.invalid-terms';
     case 'DexStaleChain':
     case 'relay_stale': return 'cate20-dex.relay-stale';
+    case 'active_intent': return 'cate20-dex.active-intent';
     case 'DexIntentMissing': return 'cate20-intent.not-found';
     case 'DexIntentExpired':
     case 'intent_expired': return 'cate20-dex.intent-expired';
