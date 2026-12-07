@@ -1828,6 +1828,20 @@ class RPCModule: NSObject {
       }
   }
 
+  @objc(cate20DexBuildIntent:ticker:amount:nonce:priceCatemoto:expiryHeight:anchorCatemoto:resolve:reject:)
+  func cate20DexBuildIntent(_ source: String, ticker: String, amount: String, nonce: String, priceCatemoto: String, expiryHeight: NSNumber, anchorCatemoto: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      guard expiryHeight.doubleValue.isFinite,
+            expiryHeight.doubleValue >= 1,
+            expiryHeight.doubleValue.rounded(.towardZero) == expiryHeight.doubleValue,
+            expiryHeight.uint64Value <= UInt64(UInt32.max) else {
+        reject("invalid_expiry_height", "Intent expiry is out of range.", nil)
+        return
+      }
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of { try ZingoBindings.cate20DexBuildIntent(source: source, ticker: ticker, amount: amount, nonce: nonce, priceCatemoto: priceCatemoto, expiryHeight: expiryHeight.uint32Value, anchorCatemoto: anchorCatemoto) }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
   @objc(catecashSwapPrepare:request:resolve:reject:)
   func catecashSwapPrepare(_ address: String, request: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
       DispatchQueue.global(qos: .userInitiated).async {

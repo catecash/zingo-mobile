@@ -42,7 +42,7 @@ export default function Cate20Balances({
         return;
       let active = true;
       setState({ kind: 'loading' });
-      cate20Balances(owners)
+      cate20Balances(server.chainName, owners)
         .then(balance => {
           if (active) setState({ kind: 'ready', ...balance });
         })
