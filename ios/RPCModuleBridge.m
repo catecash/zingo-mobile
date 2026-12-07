@@ -297,6 +297,16 @@ RCT_EXTERN_METHOD(sendCate20Transfer:
                   recipient:(NSString)recipient
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cate20DexBuildIntent:
+    (NSString)source
+                  ticker:(NSString)ticker
+                  amount:(NSString)amount
+                  nonce:(NSString)nonce
+                  priceCatemoto:(NSString)priceCatemoto
+                  expiryHeight:(nonnull NSNumber *)expiryHeight
+                  anchorCatemoto:(NSString)anchorCatemoto
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(catecashSwapPrepare:
     (NSString)address
                   request:(NSString)request

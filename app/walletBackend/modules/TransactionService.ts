@@ -7,8 +7,10 @@
  * deposits run the same way. The inSend flag is exposed so the UI can gate
  * actions that must not run during a send.
  */
-import { SendJsonToTypeType } from '@app/AppState';
+import { ChainNameEnum, SendJsonToTypeType } from '@app/AppState';
 import RPCModule from '@app/RPCModule';
+import { cate20DexNextNonce, cate20DexSubmitIntent } from '@app/services/cate20Dex';
+import type { Cate20DexIntentSubmissionResult } from '@app/services/cate20Dex';
 import { RPCSendProposeType } from '@app/walletBackend/types/RPCSendProposeType';
 import { RPCSendType } from '@app/walletBackend/types/RPCSendType';
 import { WalletBackendConfig } from '@app/walletBackend/config/WalletBackendConfig';
@@ -38,6 +40,15 @@ export type Cate20SendArgs = {
   amount: string;
   nonce: string;
   recipient: string;
+};
+export type Cate20DexIntentArgs = {
+  chain: ChainNameEnum;
+  source: string;
+  ticker: string;
+  amount: string;
+  priceCatemoto: string;
+  expiryHeight: number;
+  anchorCatemoto: string;
 };
 
 export class TransactionService {
@@ -205,6 +216,33 @@ export class TransactionService {
       return await withSyncStopped(() => RPCModule.sendCate20Transfer(
         args.source, args.ticker, args.amount, args.nonce, args.recipient,
       ));
+    } finally {
+      await this.syncCoordinator.configure();
+      this.setInSend(false);
+    }
+  }
+
+  async createCate20DexIntent(args: Cate20DexIntentArgs): Promise<Cate20DexIntentSubmissionResult> {
+    if (!Number.isSafeInteger(args.expiryHeight) || args.expiryHeight <= 0 ||
+        args.expiryHeight > 0xffffffff)
+      throw new Error('Invalid intent expiry height.');
+    const anchor = args.anchorCatemoto;
+    await this.syncCoordinator.clearTimers();
+    this.setInSend(true);
+    this.config.keepAwake(true);
+    try {
+      return await withSyncStopped(async () => {
+        const nonce = await cate20DexNextNonce(args.chain, args.source);
+        const rawHex = await RPCModule.cate20DexBuildIntent(
+          args.source, args.ticker, args.amount, nonce,
+          args.priceCatemoto, args.expiryHeight, anchor,
+        );
+        return cate20DexSubmitIntent(args.chain, args.source, {
+          ticker: args.ticker, amount: args.amount, nonce,
+          priceCatemoto: args.priceCatemoto,
+          expiryHeight: String(args.expiryHeight),
+        }, anchor, rawHex);
+      });
     } finally {
       await this.syncCoordinator.configure();
       this.setInSend(false);

@@ -8,7 +8,7 @@
 import WalletBackend from './WalletBackend';
 
 export type { FfiError, FfiErrorCode, FfiResult } from './ffi';
-export type { Cate20SendArgs, SwapDepositArgs } from './modules/TransactionService';
+export type { Cate20DexIntentArgs, Cate20SendArgs, SwapDepositArgs } from './modules/TransactionService';
 export { scanInProgress } from './utils/syncProgress';
 export {
   cancelIronwoodMigration,
