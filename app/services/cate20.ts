@@ -1,9 +1,12 @@
-const INDEXER = 'https://scan-devnet.catecash.com/api/tokens';
+import { ChainNameEnum } from '@app/AppState';
+
+const INDEXER = 'https://relay-devnet.catecash.com/balance';
 
 export type Cate20Token = { ticker: string; amount: string; decimals: number };
 export type Cate20Account = {
   network: string;
   address: string;
+  protocolVersion?: 3;
   scannedHeight: number;
   tip: number;
   nextNonce: string;
@@ -16,16 +19,43 @@ export async function cate20Accounts(addresses: string[]): Promise<Cate20Account
     if (!response.ok) throw new Error('Token indexer is unavailable.');
     const account: Cate20Account = await response.json();
     if (account.network !== 'devnet' || account.address !== address ||
+        (account.protocolVersion !== undefined && account.protocolVersion !== 3) ||
         !Number.isSafeInteger(account.scannedHeight) || !Number.isSafeInteger(account.tip) ||
         !/^\d+$/.test(account.nextNonce) || !Array.isArray(account.tokens))
       throw new Error('Token indexer returned invalid data.');
     for (const token of account.tokens) {
-      if (!/^[a-z0-9]{1,8}$/.test(token.ticker) || !/^\d+$/.test(token.amount) ||
+      if (!/^(?:[a-z0-9]{1,8}|[A-Z]{1,8})$/.test(token.ticker) || !/^\d+$/.test(token.amount) ||
           !Number.isInteger(token.decimals) || token.decimals < 0 || token.decimals > 18)
         throw new Error('Token indexer returned invalid data.');
     }
     return account;
   }));
+}
+
+export async function cate20TickerAvailability(chain: ChainNameEnum, address: string, ticker: string): Promise<boolean> {
+  if (chain !== ChainNameEnum.catecashDevnetChainName) throw new Error('Use Devnet for token creation.');
+  if (!/^[A-Z]{1,8}$/.test(ticker)) throw new Error('Invalid ticker.');
+  const response = await fetch(`${INDEXER}/${encodeURIComponent(address)}?ticker=${ticker}`);
+  if (!response.ok) throw new Error('Token indexer is unavailable.');
+  const result = await response.json();
+  if (result.network !== 'devnet' || result.address !== address || result.protocolVersion !== 3 ||
+      !Number.isSafeInteger(result.scannedHeight) || !Number.isSafeInteger(result.tip) ||
+      result.scannedHeight < result.tip || typeof result.tickerAvailable !== 'boolean')
+    throw new Error('Ticker availability is not ready.');
+  return result.tickerAvailable;
+}
+
+export async function catecashTransparentBalance(chain: ChainNameEnum, address: string): Promise<bigint> {
+  if (chain !== ChainNameEnum.catecashDevnetChainName) throw new Error('Use Devnet for token creation.');
+  const response = await fetch(`https://scan-devnet.catecash.com/api/address/${encodeURIComponent(address)}`);
+  if (!response.ok) throw new Error('Transparent balance is unavailable.');
+  const result = await response.json();
+  const balance = result.balance;
+  if (result.address !== address || result.unit !== 'catemoto' ||
+      !(typeof balance === 'string' && /^\d+$/.test(balance) ||
+        typeof balance === 'number' && Number.isSafeInteger(balance) && balance >= 0))
+    throw new Error('Explorer returned an invalid transparent balance.');
+  return BigInt(balance);
 }
 
 export async function cate20Balances(addresses: string[]): Promise<{

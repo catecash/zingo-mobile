@@ -109,6 +109,20 @@ export function SendTabIcon({
   );
 }
 
+/** A token coin with a creation mark. */
+export function CreateTokenTabIcon({
+  size = 26,
+  color = INK,
+  leaf = LEAF,
+}: TabIconProps) {
+  return <Svg {...frame(108, 108, size)}>
+    <Path d="M54 5C27 5 5 27 5 54S27 103 54 103 103 81 103 54 81 5 54 5Z"
+      stroke={color} strokeWidth={8} />
+    <Path d="M54 29V79M29 54H79" stroke={leaf} strokeWidth={9}
+      strokeLinecap="round" />
+  </Svg>;
+}
+
 /** A QR code in its frame, with a leaf in the fourth square. */
 export function ReceiveTabIcon({
   size = 26,

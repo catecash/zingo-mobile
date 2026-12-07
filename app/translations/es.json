@@ -239,6 +239,7 @@
     "migration-body": "Estamos migrando tu billetera al nuevo sistema de sincronización. Mantén tu dispositivo conectado a la corriente y al wifi.\n\nTu saldo cambiará a medida que avance la migración. ¡No te preocupes, tus fondos están seguros!",
     "tab-home": "Inicio",
     "tab-send": "Enviar",
+    "tab-create-token": "Create Token",
     "tab-receive": "Recibir",
     "tab-swap": "Swap",
     "home-assets": "Tokens"

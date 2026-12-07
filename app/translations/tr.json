@@ -239,6 +239,7 @@
     "migration-body": "Cüzdanınızı yeni senkronizasyon sistemine taşıyoruz. Cihazınızı güç ve Wi-Fi'a bağlı tutun.\n\nBakiyeniz, taşıma işlemi ilerledikçe değişecektir. Endişelenmeyin, paranız güvende!",
     "tab-home": "Ana sayfa",
     "tab-send": "Gönder",
+    "tab-create-token": "Create Token",
     "tab-receive": "Al",
     "tab-swap": "Takas",
     "home-assets": "Tokenlar"

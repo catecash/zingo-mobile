@@ -20,6 +20,7 @@ import { AddressBook } from '@screens/AddressBook';
 import History from '@screens/History';
 import Send from '@screens/Send';
 import Receive from '@screens/Receive';
+import CreateToken from '@screens/CreateToken/CreateToken';
 import Swap from '@screens/Swap';
 import CateTrade from '@screens/CateTrade/CateTrade';
 import CateSavedSwaps from '@screens/CateTrade/CateSavedSwaps';
@@ -148,6 +149,9 @@ function HomeTabs() {
         <Tab.Screen name={Route.Send} component={Send} />
       )}
       <Tab.Screen name={Route.Receive} component={Receive} />
+      {walletChainName === ChainNameEnum.catecashDevnetChainName && !readOnly && server.kind === 'remote' && (
+        <Tab.Screen name={Route.CreateToken} component={CreateToken} />
+      )}
       {!readOnly && server.kind === 'remote' && (catecash || !!swapService) && (
         <Tab.Screen name={Route.Swap} component={catecash ? CateTrade : Swap} />
       )}

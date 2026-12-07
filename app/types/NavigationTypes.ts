@@ -64,6 +64,7 @@ export type HomeTabParamList = {
     | { asset?: 'CATE' | 'SOL' | 'Catecoin' | 'Tokens'; ticker?: string }
     | undefined;
   [Route.Receive]: undefined;
+  [Route.CreateToken]: undefined;
   [Route.Swap]: { prefill?: SwapPrefillType } | undefined;
   [Route.CateSavedSwaps]: undefined;
 };

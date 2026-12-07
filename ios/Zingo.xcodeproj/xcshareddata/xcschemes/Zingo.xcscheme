@@ -56,6 +56,17 @@
                ReferencedContainer = "container:Zingo.xcodeproj">
             </BuildableReference>
          </TestableReference>
+<TestableReference
+   skipped = "NO"
+   parallelizable = "YES">
+   <BuildableReference
+      BuildableIdentifier = "primary"
+      BlueprintIdentifier = "97F3E67C8FC6E80EA5D6603C"
+      BuildableName = "ZingoUITests.xctest"
+      BlueprintName = "ZingoUITests"
+      ReferencedContainer = "container:Zingo.xcodeproj">
+   </BuildableReference>
+</TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

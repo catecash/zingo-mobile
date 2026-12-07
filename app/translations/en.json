@@ -239,6 +239,7 @@
     "migration-body": "We are migrating your wallet to the new synchronization system. Keep your device connected to power and WiFi.\n\nYour balance will change as the migration progresses. Don't worry, your funds are safe!",
     "tab-home": "Home",
     "tab-send": "Send",
+    "tab-create-token": "Create Token",
     "tab-receive": "Receive",
     "tab-swap": "Swap",
     "home-assets": "Tokens"

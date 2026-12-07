@@ -25,6 +25,7 @@ import {
   ReceiveTabIcon,
   SendTabIcon,
   SwapTabIcon,
+  CreateTokenTabIcon,
 } from '@ui/primitives/Icons/TabIcons';
 import { TxPendingIcon } from '@ui/primitives/Icons/TxPendingIcon';
 import { expandTabBar, tabBarCompact } from './tabBarScroll';
@@ -88,6 +89,9 @@ function tabOf(routeName: string): {
       icon: paint => <SendTabIcon size={ICON} {...paint} />,
       label: 'loadedapp.tab-send',
     };
+  }
+  if (routeName === Route.CreateToken) {
+    return { icon: paint => <CreateTokenTabIcon size={ICON} {...paint} />, label: 'loadedapp.tab-create-token' };
   }
   if (routeName === Route.Swap) {
     return {

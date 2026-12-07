@@ -239,6 +239,7 @@
     "migration-body": "Estamos migrando sua carteira para o novo sistema de sincronização. Mantenha seu dispositivo conectado à energia e ao Wi-Fi.\n\nSeu saldo mudará conforme a migração avança. Não se preocupe, seus fundos estão seguros!",
     "tab-home": "Início",
     "tab-send": "Enviar",
+    "tab-create-token": "Create Token",
     "tab-receive": "Receber",
     "tab-swap": "Swap",
     "home-assets": "Tokens"
