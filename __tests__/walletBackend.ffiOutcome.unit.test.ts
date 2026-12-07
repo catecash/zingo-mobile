@@ -21,7 +21,7 @@ jest.mock('@app/RPCModule', () => {
 });
 
 import RPCModule from '@app/RPCModule';
-import { FfiResult } from '@app/walletBackend/ffi';
+import { FfiResult, toFfiError } from '@app/walletBackend/ffi';
 import {
   createNewWallet,
   loadExistingWallet,
@@ -38,6 +38,17 @@ const bridge = RPCModule as unknown as Record<string, jest.Mock>;
 // A resolution that wears the historical error sentinel: it must pass
 // through every wrapper verbatim, never classified as a failure.
 const proseLikeData = 'Error: looks like prose but is legitimate data';
+
+it.each([
+  'DexInvalidTerms', 'DexStaleChain', 'DexIntentMissing',
+  'DexIntentExpired', 'DexSpentInput', 'DexInvalidSignature',
+  'DexInsufficientFunds',
+])('keeps the %s native code', code => {
+  expect(toFfiError(Object.assign(new Error('DEX signing failed'), { code }))).toEqual({
+    code,
+    message: 'DEX signing failed',
+  });
+});
 
 describe('init family wrappers pass resolutions through and type rejections', () => {
   const wrappers: Array<[string, string, () => Promise<FfiResult<string>>]> = [

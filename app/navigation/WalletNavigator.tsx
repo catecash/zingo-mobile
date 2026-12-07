@@ -19,6 +19,7 @@ import LoadedAppOptionsPanelHost from '@app/LoadedApp/LoadedAppOptionsPanelHost'
 import { AddressBook } from '@screens/AddressBook';
 import History from '@screens/History';
 import Send from '@screens/Send';
+import Cate20Buy from '@screens/Cate20Dex/Cate20Buy';
 import Receive from '@screens/Receive';
 import Swap from '@screens/Swap';
 import CateTrade from '@screens/CateTrade/CateTrade';
@@ -134,6 +135,7 @@ function HomeTabs() {
   const { readOnly, server, walletChainName } = useContext(ContextAppLoaded);
   const swapService = useSwapService();
   const catecash = walletChainName === ChainNameEnum.catecashMainnetChainName;
+  const catecashDevnet = walletChainName === ChainNameEnum.catecashDevnetChainName;
   return (
     <Tab.Navigator
       detachInactiveScreens={true}
@@ -146,6 +148,9 @@ function HomeTabs() {
       <Tab.Screen name={Route.History} component={History} />
       {!readOnly && server.kind === 'remote' && (
         <Tab.Screen name={Route.Send} component={Send} />
+      )}
+      {catecashDevnet && !readOnly && server.kind === 'remote' && (
+        <Tab.Screen name={Route.Cate20Dex} component={Cate20Buy} />
       )}
       <Tab.Screen name={Route.Receive} component={Receive} />
       {!readOnly && server.kind === 'remote' && (catecash || !!swapService) && (

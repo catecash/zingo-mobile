@@ -60,6 +60,7 @@ export type OnboardingRoute = keyof OnboardingParamList;
 
 export type HomeTabParamList = {
   [Route.History]: undefined;
+  [Route.Cate20Dex]: undefined;
   [Route.Send]:
     | { asset?: 'CATE' | 'SOL' | 'Catecoin' | 'Tokens'; ticker?: string }
     | undefined;

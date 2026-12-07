@@ -2,7 +2,7 @@ import React, { useCallback, useContext, useEffect, useMemo, useState } from 're
 import { Alert, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AddressKindEnum, GlobalConst } from '@app/AppState';
+import { AddressKindEnum, ChainNameEnum, GlobalConst } from '@app/AppState';
 import { ContextAppLoaded } from '@app/context';
 import { openScanner } from '@app/navigation/navigate';
 import { useResult } from '@app/navigation/results';
@@ -14,12 +14,13 @@ import Card from '@ui/widgets/Card';
 import Text from '@ui/primitives/Text';
 import TextField, { FieldAction } from '@ui/primitives/TextField';
 import { ScanIcon } from '@ui/primitives/Icons/ScanIcon';
+import Cate20Sell from './Cate20Sell';
 
 type Pending = { source: string; nonce: string; txid: string };
 type TokenSnapshot = { accounts: Cate20Account[]; pending?: Pending; confirmed?: string };
 
 export default function Cate20Transfer({ initialTicker }: { initialTicker?: string }) {
-  const { addresses, readOnly, sendCate20Transfer, server, translate, walletId } = useContext(ContextAppLoaded);
+  const { addresses, readOnly, sendCate20Transfer, server, translate, walletId, walletChainName } = useContext(ContextAppLoaded);
   const { colors } = useTheme();
   const owners = useMemo(() => addresses?.filter(address => address.addressKind === AddressKindEnum.t)
     .map(address => address.address) ?? [], [addresses]);
@@ -34,6 +35,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState('');
   const [confirmed, setConfirmed] = useState('');
+  const [selling, setSelling] = useState(false);
   const [pending, setPending] = useState<Pending | undefined>();
   const pendingKey = `cate20.pending.${walletId}`;
 
@@ -75,7 +77,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
   });
 
   const load = useCallback(async (): Promise<TokenSnapshot> => {
-    const [next, saved] = await Promise.all([cate20Accounts(owners), AsyncStorage.getItem(pendingKey)]);
+    const [next, saved] = await Promise.all([cate20Accounts(walletChainName, owners), AsyncStorage.getItem(pendingKey)]);
     if (!saved) return { accounts: next };
     const held: Pending = JSON.parse(saved);
     const owner = next.find(account => account.address === held.source);
@@ -84,7 +86,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
       return { accounts: next, confirmed: held.txid };
     }
     return { accounts: next, pending: held };
-  }, [owners, pendingKey]);
+  }, [owners, pendingKey, walletChainName]);
 
   const show = (snapshot: TokenSnapshot) => {
     setAccounts(snapshot.accounts);
@@ -161,6 +163,9 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
     [{ text: 'Cancel', style: 'cancel' }, { text: 'Send', onPress: () => { submit(); } }],
   );
 
+  if (selling) return <Cate20Sell accounts={accounts} initialTicker={selectedTicker}
+    onClose={() => setSelling(false)} />;
+
   return (
     <View style={styles.form}>
       {status === 'loading' && <Text variant="bodySmall">Loading Devnet tokens…</Text>}
@@ -215,6 +220,10 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
         <View style={styles.action}>
           <Button variant="primary" title={`Review ${selectedTicker.toUpperCase()} send`}
             onPress={confirm} disabled={!canReview} busy={busy} testID="send.cate20.review" />
+          {walletChainName === ChainNameEnum.catecashDevnetChainName &&
+            <Button variant="secondary" title={translate('cate20-dex-sell.open') as string}
+              onPress={() => setSelling(true)} disabled={readOnly || busy}
+              testID="cate20.dex.sell.open" />}
         </View>
       </>}
     </View>

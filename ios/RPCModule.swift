@@ -52,6 +52,13 @@ enum FfiOutcome {
     case .Migration(let message): return ("Migration", message)
     case .Mixnet(let message): return ("Mixnet", message)
     case .WalletChainMismatch(let message): return ("WalletChainMismatch", message)
+    case .DexInvalidTerms(let message): return ("DexInvalidTerms", message)
+    case .DexStaleChain(let message): return ("DexStaleChain", message)
+    case .DexIntentMissing(let message): return ("DexIntentMissing", message)
+    case .DexIntentExpired(let message): return ("DexIntentExpired", message)
+    case .DexSpentInput(let message): return ("DexSpentInput", message)
+    case .DexInvalidSignature(let message): return ("DexInvalidSignature", message)
+    case .DexInsufficientFunds(let message): return ("DexInsufficientFunds", message)
     }
   }
 
@@ -75,11 +82,30 @@ enum FfiOutcome {
         resolve(value)
       }
     case .rejected(let code, let message, let error):
-      NSLog("[Native] FFI rejected \(code). \(message)")
+      NSLog("[Native] FFI rejected \(code)")
       DispatchQueue.main.async {
         reject(code, message, error)
       }
     }
+  }
+}
+
+enum DexNativeBridge {
+  static func signOffer(
+    source: String,
+    readyIntentJson: String,
+    using call: (String, String) throws -> String
+  ) -> FfiOutcome {
+    FfiOutcome.of { try call(source, readyIntentJson) }
+  }
+
+  static func completeFill(
+    source: String,
+    readyIntentJson: String,
+    signedOfferJson: String,
+    using call: (String, String, String) throws -> String
+  ) -> FfiOutcome {
+    FfiOutcome.of { try call(source, readyIntentJson, signedOfferJson) }
   }
 }
 
@@ -414,7 +440,6 @@ enum WalletStore {
 
 @objc(RPCModule)
 class RPCModule: NSObject {
-  
   @objc
   static func requiresMainQueueSetup() -> Bool {
       return true
@@ -1825,6 +1850,45 @@ class RPCModule: NSObject {
   func sendCate20Transfer(_ source: String, ticker: String, amount: String, nonce: String, recipient: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
       DispatchQueue.global(qos: .userInitiated).async {
         FfiOutcome.of { try ZingoBindings.sendCate20Transfer(source: source, ticker: ticker, amount: amount, nonce: nonce, recipient: recipient) }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
+  @objc(sendCate20Deploy:ticker:resolve:reject:)
+  func sendCate20Deploy(_ source: String, ticker: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of { try ZingoBindings.sendCate20Deploy(source: source, ticker: ticker) }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
+  @objc(cate20DexBuildIntent:ticker:amount:nonce:priceCatemoto:expiryHeight:anchorCatemoto:resolve:reject:)
+  func cate20DexBuildIntent(_ source: String, ticker: String, amount: String, nonce: String, priceCatemoto: String, expiryHeight: NSNumber, anchorCatemoto: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      guard expiryHeight.doubleValue.isFinite,
+            expiryHeight.doubleValue >= 1,
+            expiryHeight.doubleValue.rounded(.towardZero) == expiryHeight.doubleValue,
+            expiryHeight.uint64Value <= UInt64(UInt32.max) else {
+        reject("invalid_expiry_height", "Intent expiry is out of range.", nil)
+        return
+      }
+      DispatchQueue.global(qos: .userInitiated).async {
+        FfiOutcome.of { try ZingoBindings.cate20DexBuildIntent(source: source, ticker: ticker, amount: amount, nonce: nonce, priceCatemoto: priceCatemoto, expiryHeight: expiryHeight.uint32Value, anchorCatemoto: anchorCatemoto) }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
+  @objc(cate20DexSignOffer:readyIntentJson:resolve:reject:)
+  func cate20DexSignOffer(_ source: String, readyIntentJson: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        DexNativeBridge.signOffer(source: source, readyIntentJson: readyIntentJson) { source, ready in
+          try ZingoBindings.cate20DexSignOffer(source: source, readyIntentJson: ready)
+        }.settle(resolve: resolve, reject: reject)
+      }
+  }
+
+  @objc(cate20DexCompleteFill:readyIntentJson:signedOfferJson:resolve:reject:)
+  func cate20DexCompleteFill(_ source: String, readyIntentJson: String, signedOfferJson: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+      DispatchQueue.global(qos: .userInitiated).async {
+        DexNativeBridge.completeFill(source: source, readyIntentJson: readyIntentJson, signedOfferJson: signedOfferJson) { source, ready, offer in
+          try ZingoBindings.cate20DexCompleteFill(source: source, readyIntentJson: ready, signedOfferJson: offer)
+        }.settle(resolve: resolve, reject: reject)
       }
   }
 

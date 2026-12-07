@@ -9,6 +9,15 @@
 
 @interface RCT_EXTERN_MODULE(RPCModule, NSObject)
 
+RCT_EXTERN_METHOD(publishWatchSnapshot:
+    (NSString)snapshot
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(publishWatchEvent:
+    (NSString)event
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(walletExists: 
     (RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
@@ -295,6 +304,32 @@ RCT_EXTERN_METHOD(sendCate20Transfer:
                   amount:(NSString)amount
                   nonce:(NSString)nonce
                   recipient:(NSString)recipient
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(sendCate20Deploy:
+    (NSString)source
+                  ticker:(NSString)ticker
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cate20DexBuildIntent:
+    (NSString)source
+                  ticker:(NSString)ticker
+                  amount:(NSString)amount
+                  nonce:(NSString)nonce
+                  priceCatemoto:(NSString)priceCatemoto
+                  expiryHeight:(nonnull NSNumber *)expiryHeight
+                  anchorCatemoto:(NSString)anchorCatemoto
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cate20DexSignOffer:
+    (NSString)source
+                  readyIntentJson:(NSString)readyIntentJson
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cate20DexCompleteFill:
+    (NSString)source
+                  readyIntentJson:(NSString)readyIntentJson
+                  signedOfferJson:(NSString)signedOfferJson
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(catecashSwapPrepare:

@@ -27,6 +27,7 @@ export const Route = {
   Home: 'Home',
   History: 'History',
   Send: 'Send',
+  Cate20Dex: 'Cate20Dex',
   Receive: 'Receive',
   Swap: 'Swap',
   CateSavedSwaps: 'CateSavedSwaps',
