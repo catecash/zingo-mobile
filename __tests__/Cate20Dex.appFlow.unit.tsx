@@ -24,10 +24,16 @@ jest.mock('@app/services/cate20Dex', () => ({
 
 import { AddressKindEnum, ChainNameEnum } from '@app/AppState';
 import { ContextAppLoadedProvider, defaultAppContextLoaded } from '@app/context';
+import { cate20Accounts } from '@app/services/cate20';
 import { cate20DexFullSignedOffer, cate20DexListedIntent,
   cate20DexOfferSummaries, cate20DexPollTradeStatus, cate20DexReady } from '@app/services/cate20Dex';
 import Cate20Buy from '@screens/Cate20Dex/Cate20Buy';
 import Cate20Sell from '@screens/Send/components/Cate20Sell';
+
+jest.mock('@app/services/cate20', () => ({
+  ...jest.requireActual('@app/services/cate20'),
+  cate20Accounts: jest.fn(),
+}));
 
 const id = 'ab'.repeat(32);
 const source = 'yPvGkHo36P4Nn5vjxv5sM3jP3rngvHiSH3v';
@@ -49,6 +55,7 @@ const poll = cate20DexPollTradeStatus as jest.Mock;
 
 beforeEach(() => {
   jest.resetAllMocks();
+  (cate20Accounts as jest.Mock).mockResolvedValue([account]);
   ready.mockResolvedValue({ kind: 'readyIntent', data: intent });
   listed.mockResolvedValue({ kind: 'listing', data: { status: 'awaiting_signature' } });
   summaries.mockResolvedValue({ kind: 'offerSummaries', data: [offer] });
@@ -63,11 +70,13 @@ it('waits for relay acceptance before listing and shows the open offer', async (
   const submit = jest.fn().mockResolvedValue({ kind: 'sent', receipt: { kind: 'submitted', txid: id } });
   const view = render(<ContextAppLoadedProvider value={{ ...context,
     createCate20DexIntent: submit, signCate20DexOffer: sign,
-  }}><Cate20Sell accounts={[account]} initialTicker="IOSDVQ" onClose={jest.fn()} />
+  }}><Cate20Sell initialTicker="IOSDVQ" onClose={jest.fn()} />
   </ContextAppLoadedProvider>);
+  await waitFor(() => expect(view.getByTestId('cate20.dex.sell.amount')).toBeTruthy());
   fireEvent.changeText(view.getByTestId('cate20.dex.sell.amount'), '0.5');
   fireEvent.changeText(view.getByTestId('cate20.dex.sell.price'), '5000');
   fireEvent.press(view.getByTestId('cate20.dex.sell.review'));
+  await waitFor(() => expect(view.getByTestId('cate20.dex.sell.submit')).toBeTruthy());
   fireEvent.press(view.getByTestId('cate20.dex.sell.submit'));
   await waitFor(() => expect(ready).toHaveBeenCalledWith(context.walletChainName, id));
   expect(view.queryByTestId('cate20.dex.sell.list')).toBeNull();

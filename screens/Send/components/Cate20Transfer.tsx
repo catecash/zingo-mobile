@@ -163,7 +163,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
     [{ text: 'Cancel', style: 'cancel' }, { text: 'Send', onPress: () => { submit(); } }],
   );
 
-  if (selling) return <Cate20Sell accounts={accounts} initialTicker={selectedTicker}
+  if (selling) return <Cate20Sell key={`${walletId}.${walletChainName}`} initialTicker={selectedTicker}
     onClose={() => setSelling(false)} />;
 
   return (
