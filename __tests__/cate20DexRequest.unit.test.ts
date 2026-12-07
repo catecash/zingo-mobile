@@ -103,11 +103,11 @@ test('intent submission sends the seller terms and editable anchor to the DEX', 
 });
 
 test('intent submission returns a coded DEX rejection', async () => {
-  jest.spyOn(global, 'fetch').mockResolvedValueOnce(reply({ error: 'stale_nonce' }, 400));
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(reply({ error: 'active_intent' }, 400));
   const terms = { ticker: 'CAT', amount: '1', nonce: '4',
     priceCatemoto: '5000', expiryHeight: '200' };
   expect(await cate20DexSubmitIntent(chain, 'seller', terms, '2000', 'abcd')).toEqual({
-    kind: 'error', code: 'stale_nonce',
+    kind: 'error', code: 'active_intent',
   });
 });
 

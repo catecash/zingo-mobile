@@ -31,7 +31,7 @@ export type Cate20DexIntentSubmissionResult =
 
 export type Cate20DexIntentSubmissionErrorCode =
   | 'invalid_intent_request' | 'invalid_intent_terms' | 'invalid_anchor'
-  | 'stale_nonce' | 'invalid_seller' | 'invalid_seller_signature'
+  | 'stale_nonce' | 'active_intent' | 'invalid_seller' | 'invalid_seller_signature'
   | 'intent_expired' | 'intent_transaction_mismatch' | 'seller_funding_invalid'
   | 'intent_fee_invalid' | 'relay_stale' | 'node_unavailable'
   | 'wrong_network' | 'node_rejected' | 'broadcast_unknown'
@@ -39,7 +39,7 @@ export type Cate20DexIntentSubmissionErrorCode =
 
 const intentSubmissionCodes: ReadonlySet<string> = new Set([
   'invalid_intent_request', 'invalid_intent_terms', 'invalid_anchor',
-  'stale_nonce', 'invalid_seller', 'invalid_seller_signature',
+  'stale_nonce', 'active_intent', 'invalid_seller', 'invalid_seller_signature',
   'intent_expired', 'intent_transaction_mismatch', 'seller_funding_invalid',
   'intent_fee_invalid', 'relay_stale', 'node_unavailable', 'wrong_network',
   'node_rejected', 'broadcast_unknown', 'request_rejected',
