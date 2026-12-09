@@ -89,6 +89,9 @@ function tabOf(routeName: string): {
       label: 'loadedapp.tab-send',
     };
   }
+  if (routeName === Route.Cate20Dex) {
+    return { icon: paint => <SwapTabIcon size={ICON} {...paint} />, label: 'cate20-dex-buy.tab' };
+  }
   if (routeName === Route.Swap) {
     return {
       icon: paint => <SwapTabIcon size={ICON} {...paint} />,

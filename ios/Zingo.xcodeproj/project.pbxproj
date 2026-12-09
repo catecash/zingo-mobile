@@ -297,6 +297,9 @@
 				Base,
 			);
 			mainGroup = 83CBB9F61A601CBA00E9B192;
+			packageReferences = (
+				A0161467000000000000E001 /* XCLocalSwiftPackageReference "ZingoBindings" */,
+			);
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -1222,13 +1225,22 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		A0161467000000000000E001 /* XCLocalSwiftPackageReference "ZingoBindings" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "binding-layer/ZingoBindings";
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		A0161467000000000000D001 /* ZingoBindings */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A0161467000000000000E001 /* XCLocalSwiftPackageReference "ZingoBindings" */;
 			productName = ZingoBindings;
 		};
 		A0161467000000000000D002 /* ZingoBindings */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A0161467000000000000E001 /* XCLocalSwiftPackageReference "ZingoBindings" */;
 			productName = ZingoBindings;
 		};
 /* End XCSwiftPackageProductDependency section */

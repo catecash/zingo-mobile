@@ -38,6 +38,7 @@ android/app/beta/release/
 *.apk
 # The extracted iOS Prebuilt Bundle, which fetch-binding-layer places
 ios/binding-layer/
+ios/binding-layer-cache/
 
 # Android/IntelliJ
 #

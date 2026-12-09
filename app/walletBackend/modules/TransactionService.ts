@@ -7,8 +7,16 @@
  * deposits run the same way. The inSend flag is exposed so the UI can gate
  * actions that must not run during a send.
  */
-import { SendJsonToTypeType } from '@app/AppState';
+import { ChainNameEnum, SendJsonToTypeType } from '@app/AppState';
 import RPCModule from '@app/RPCModule';
+import { cate20DexBroadcastFill, cate20DexFullSignedOffer, cate20DexIntentReady,
+  cate20DexNextNonce, cate20DexPublishedOffer, cate20DexSubmitIntent,
+  parseCate20DexCompletedFill, parseCate20DexSignedOffer } from '@app/services/cate20Dex';
+import type { Cate20DexClientFailure, Cate20DexFillSubmission,
+  Cate20DexIntentSubmissionResult, Cate20DexOpenSignedOfferRow,
+  Cate20DexReadyIntent } from '@app/services/cate20Dex';
+import { parseCate20Intent } from '@app/services/cate20';
+import SettingsFileImpl from '@app/services/SettingsFileImpl';
 import { RPCSendProposeType } from '@app/walletBackend/types/RPCSendProposeType';
 import { RPCSendType } from '@app/walletBackend/types/RPCSendType';
 import { WalletBackendConfig } from '@app/walletBackend/config/WalletBackendConfig';
@@ -18,8 +26,10 @@ import {
   holdDeshield,
 } from '@app/swap/depositAfterDeshield';
 import { toFfiError } from '@app/walletBackend/ffi';
+import type { FfiErrorCode } from '@app/walletBackend/ffi';
 import { SyncCoordinator } from './SyncCoordinator';
 import { withSyncStopped } from '@app/walletBackend/utils/syncBracket';
+import { doSave } from '@app/walletBackend/utils/walletUtils';
 import { Buffer } from 'buffer';
 
 // What a swap deposit needs: where, how much, and the memo or source address
@@ -39,6 +49,43 @@ export type Cate20SendArgs = {
   nonce: string;
   recipient: string;
 };
+export type Cate20DeployArgs = { source: string; ticker: string };
+export type Cate20DexIntentArgs = {
+  chain: ChainNameEnum;
+  source: string;
+  ticker: string;
+  amount: string;
+  priceCatemoto: string;
+  expiryHeight: number;
+  anchorCatemoto: string;
+};
+export type Cate20DexIntentCreationResult = Cate20DexIntentSubmissionResult |
+  { kind: 'error'; code: FfiErrorCode };
+export type Cate20DexTradeArgs = { chain: ChainNameEnum; source: string; id: string };
+export type Cate20DexTradeResult<K extends string, T> =
+  | { kind: K; data: T }
+  | Cate20DexClientFailure
+  | { kind: 'error'; code: FfiErrorCode | 'invalid_native_response' };
+
+const nativeJson = (value: string): unknown => {
+  try { return JSON.parse(value); } catch { return undefined; }
+};
+
+async function readyDexIntent(chain: ChainNameEnum, txid: string): Promise<
+  { kind: 'ready'; data: Cate20DexReadyIntent; raw: string } | Cate20DexClientFailure
+> {
+  try {
+    const response = await cate20DexIntentReady(chain, txid);
+    if (response.httpStatus !== 200)
+      return { kind: 'error', code: 'request_rejected', errorKey: 'cate20-dex.request-rejected' };
+    const intent = parseCate20Intent(response.body, txid);
+    if (intent?.status !== 'accepted')
+      return { kind: 'error', code: 'invalid_response', errorKey: 'cate20-dex.invalid-response' };
+    return { kind: 'ready', data: intent, raw: JSON.stringify(response.body) };
+  } catch {
+    return { kind: 'error', code: 'dex_unavailable', errorKey: 'cate20-dex.unavailable' };
+  }
+}
 
 export class TransactionService {
   config: WalletBackendConfig;
@@ -202,9 +249,137 @@ export class TransactionService {
     this.setInSend(true);
     this.config.keepAwake(true);
     try {
-      return await withSyncStopped(() => RPCModule.sendCate20Transfer(
-        args.source, args.ticker, args.amount, args.nonce, args.recipient,
-      ));
+      return await withSyncStopped(async () => {
+        const receipt = await RPCModule.sendCate20Transfer(
+          args.source, args.ticker, args.amount, args.nonce, args.recipient,
+        );
+        await doSave(); // Keep the spent input recorded if the app closes immediately.
+        return receipt;
+      });
+    } finally {
+      await this.syncCoordinator.configure();
+      this.setInSend(false);
+    }
+  }
+
+  async sendCate20Deploy(args: Cate20DeployArgs): Promise<string> {
+    await this.syncCoordinator.clearTimers();
+    this.setInSend(true);
+    this.config.keepAwake(true);
+    try {
+      return await withSyncStopped(async () => {
+        const receipt = await RPCModule.sendCate20Deploy(args.source, args.ticker);
+        await doSave(); // Persist the spent input before reporting submission.
+        return receipt;
+      });
+    } finally {
+      await this.syncCoordinator.configure();
+      this.setInSend(false);
+    }
+  }
+
+  async createCate20DexIntent(args: Cate20DexIntentArgs): Promise<Cate20DexIntentCreationResult> {
+    if (!Number.isSafeInteger(args.expiryHeight) || args.expiryHeight <= 0 ||
+        args.expiryHeight > 0xffffffff)
+      return { kind: 'error', code: 'invalid_intent_terms' };
+    const anchor = args.anchorCatemoto;
+    await this.syncCoordinator.clearTimers();
+    this.setInSend(true);
+    this.config.keepAwake(true);
+    try {
+      return await withSyncStopped(async () => {
+        const nonce = await cate20DexNextNonce(args.chain, args.source);
+        let rawHex: string;
+        try {
+          rawHex = await RPCModule.cate20DexBuildIntent(
+            args.source, args.ticker, args.amount, nonce,
+            args.priceCatemoto, args.expiryHeight, anchor,
+          );
+        } catch (rejection) {
+          return { kind: 'error', code: toFfiError(rejection).code };
+        }
+        return cate20DexSubmitIntent(args.chain, args.source, {
+          ticker: args.ticker, amount: args.amount, nonce,
+          priceCatemoto: args.priceCatemoto,
+          expiryHeight: String(args.expiryHeight),
+        }, anchor, rawHex);
+      });
+    } catch (rejection) {
+      if (typeof rejection === 'object' && rejection !== null &&
+          'code' in rejection && rejection.code === 'relay_stale')
+        return { kind: 'error', code: 'relay_stale' };
+      return { kind: 'error', code: toFfiError(rejection).code };
+    } finally {
+      await this.syncCoordinator.configure();
+      this.setInSend(false);
+    }
+  }
+
+  async signCate20DexOffer(args: Cate20DexTradeArgs): Promise<
+    Cate20DexTradeResult<'publishedOffer', Cate20DexOpenSignedOfferRow>
+  > {
+    const ready = await readyDexIntent(args.chain, args.id);
+    if (ready.kind === 'error') return ready;
+    await this.syncCoordinator.clearTimers();
+    this.setInSend(true);
+    this.config.keepAwake(true);
+    try {
+      return await withSyncStopped(async () => {
+        let signedJson: string;
+        try {
+          signedJson = await RPCModule.cate20DexSignOffer(args.source, ready.raw);
+        } catch (rejection) {
+          return { kind: 'error' as const, code: toFfiError(rejection).code };
+        }
+        const offer = parseCate20DexSignedOffer(nativeJson(signedJson), ready.data);
+        if (!offer) return { kind: 'error' as const, code: 'invalid_native_response' as const };
+        return cate20DexPublishedOffer(args.chain, offer);
+      });
+    } finally {
+      await this.syncCoordinator.configure();
+      this.setInSend(false);
+    }
+  }
+
+  async completeCate20DexFill(args: Cate20DexTradeArgs): Promise<
+    Cate20DexTradeResult<'fillBroadcast', Cate20DexFillSubmission>
+  > {
+    const listing = await cate20DexFullSignedOffer(args.chain, args.id);
+    if (listing.kind === 'error') return listing;
+    const ready = await readyDexIntent(args.chain, listing.data.intent.txid);
+    if (ready.kind === 'error') return ready;
+    let customFee: string | undefined;
+    try {
+      customFee = (await SettingsFileImpl.readSettings()).dexTradeFeeCatemoto;
+    } catch {
+      return { kind: 'error', code: 'InvalidInput' };
+    }
+    if (customFee && (!/^[1-9][0-9]*$/.test(customFee) ||
+      BigInt(customFee) > 2n ** 64n - 1n))
+      return { kind: 'error', code: 'InvalidInput' };
+    if (customFee && typeof RPCModule.cate20DexCompleteFillWithFee !== 'function')
+      return { kind: 'error', code: 'InvalidInput' };
+    await this.syncCoordinator.clearTimers();
+    this.setInSend(true);
+    this.config.keepAwake(true);
+    try {
+      return await withSyncStopped(async () => {
+        let fillJson: string;
+        try {
+          fillJson = customFee
+            ? await RPCModule.cate20DexCompleteFillWithFee(
+              args.source, ready.raw, JSON.stringify(listing.data.offer), customFee,
+            )
+            : await RPCModule.cate20DexCompleteFill(
+              args.source, ready.raw, JSON.stringify(listing.data.offer),
+            );
+        } catch (rejection) {
+          return { kind: 'error' as const, code: toFfiError(rejection).code };
+        }
+        const fill = parseCate20DexCompletedFill(nativeJson(fillJson));
+        if (!fill) return { kind: 'error' as const, code: 'invalid_native_response' as const };
+        return cate20DexBroadcastFill(args.chain, args.id, fill.buyer, fill.rawHex);
+      });
     } finally {
       await this.syncCoordinator.configure();
       this.setInSend(false);

@@ -138,7 +138,7 @@ import {
   closeOptionsPanel,
   OptionsPanelProvider,
 } from '@app/context/optionsPanel';
-import type { Cate20SendArgs, SwapDepositArgs } from '@app/walletBackend';
+import type { Cate20DeployArgs, Cate20DexIntentArgs, Cate20DexTradeArgs, Cate20SendArgs, SwapDepositArgs } from '@app/walletBackend';
 import { RPCSyncStatusType } from '@app/walletBackend/types/RPCSyncStatusType';
 import { rescanStep } from '@app/walletBackend/utils/syncProgress';
 import { RPCUfvkType } from '@app/walletBackend/types/RPCUfvkType';
@@ -755,6 +755,10 @@ export class LoadedAppClass extends Component<
       sendTransaction: this.sendTransaction,
       sendSwapDeposit: this.sendSwapDeposit,
       sendCate20Transfer: this.sendCate20Transfer,
+      sendCate20Deploy: this.sendCate20Deploy,
+      createCate20DexIntent: this.createCate20DexIntent,
+      signCate20DexOffer: this.signCate20DexOffer,
+      completeCate20DexFill: this.completeCate20DexFill,
       resumeSwapDeposit: this.resumeSwapDeposit,
       setServerOption: this.setServerOption,
       switchServerForRetry: this.switchServerForRetry,
@@ -1639,6 +1643,18 @@ export class LoadedAppClass extends Component<
 
   sendCate20Transfer = (args: Cate20SendArgs): Promise<SendOutcome<string>> =>
     sendWhenPermitted(this.sendPermitNow, () => this.rpc.sendCate20Transfer(args));
+
+  sendCate20Deploy = (args: Cate20DeployArgs): Promise<SendOutcome<string>> =>
+    sendWhenPermitted(this.sendPermitNow, () => this.rpc.sendCate20Deploy(args));
+
+  createCate20DexIntent = (args: Cate20DexIntentArgs) =>
+    sendWhenPermitted(this.sendPermitNow, () => this.rpc.createCate20DexIntent(args));
+
+  signCate20DexOffer = (args: Cate20DexTradeArgs) =>
+    sendWhenPermitted(this.sendPermitNow, () => this.rpc.signCate20DexOffer(args));
+
+  completeCate20DexFill = (args: Cate20DexTradeArgs) =>
+    sendWhenPermitted(this.sendPermitNow, () => this.rpc.completeCate20DexFill(args));
 
   resumeSwapDeposit = (): Promise<string[]> => this.rpc.resumeSwapDeposit();
 
@@ -2563,6 +2579,10 @@ export class LoadedAppClass extends Component<
       sendTransaction: this.sendTransaction,
       sendSwapDeposit: this.sendSwapDeposit,
       sendCate20Transfer: this.sendCate20Transfer,
+      sendCate20Deploy: this.sendCate20Deploy,
+      createCate20DexIntent: this.createCate20DexIntent,
+      signCate20DexOffer: this.signCate20DexOffer,
+      completeCate20DexFill: this.completeCate20DexFill,
       resumeSwapDeposit: this.resumeSwapDeposit,
       setServerOption: this.setServerOption,
       switchServerForRetry: this.switchServerForRetry,

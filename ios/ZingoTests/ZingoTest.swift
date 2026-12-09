@@ -620,6 +620,73 @@ final class CatecashMainnetBindingTests: XCTestCase {
 /// the Swift twins of the Rust init_error_channel_tests, the Kotlin
 /// FfiOutcomeTest, and the TypeScript ffiOutcome tests.
 class FfiOutcomeTests: XCTestCase {
+    private let bridgeTimeoutSeconds = 5.0
+
+    func testDexRpcMethodsRejectInvalidIntentWithNativeCode() {
+        let sellerRejected = expectation(description: "seller intent rejected")
+        let buyerRejected = expectation(description: "buyer intent rejected")
+        let resolve: RCTPromiseResolveBlock = { _ in XCTFail("Invalid intent must reject") }
+        let sellerReject: RCTPromiseRejectBlock = { code, _, _ in
+            XCTAssertEqual(code, "DexInvalidTerms")
+            sellerRejected.fulfill()
+        }
+        let buyerReject: RCTPromiseRejectBlock = { code, _, _ in
+            XCTAssertEqual(code, "DexInvalidTerms")
+            buyerRejected.fulfill()
+        }
+        let bridge = RPCModule()
+        bridge.cate20DexSignOffer("seller", readyIntentJson: "invalid JSON", resolve: resolve, reject: sellerReject)
+        bridge.cate20DexCompleteFill("buyer", readyIntentJson: "invalid JSON", signedOfferJson: "{}", resolve: resolve, reject: buyerReject)
+        wait(for: [sellerRejected, buyerRejected], timeout: bridgeTimeoutSeconds)
+    }
+
+    func testDexSignOfferForwardsJsonAndPreservesOutcome() {
+        let ready = "{\"status\":\"accepted\"}"
+        let signed = "{\"seller\":[]}"
+        let outcome = DexNativeBridge.signOffer(source: "seller", readyIntentJson: ready) { source, json in
+            XCTAssertEqual(source, "seller")
+            XCTAssertEqual(json, ready)
+            return signed
+        }
+        guard case .resolved(let payload) = outcome else {
+            return XCTFail("Seller signing must resolve the returned JSON")
+        }
+        XCTAssertEqual(payload, signed)
+
+        let rejected = DexNativeBridge.signOffer(source: "seller", readyIntentJson: ready) { _, _ in
+            throw ZingolibError.DexSpentInput(message: "spent")
+        }
+        guard case .rejected(let code, _, _) = rejected else {
+            return XCTFail("Seller signing must reject a native error")
+        }
+        XCTAssertEqual(code, "DexSpentInput")
+    }
+
+    func testDexCompleteFillForwardsJsonAndPreservesOutcome() {
+        let ready = "{\"status\":\"accepted\"}"
+        let offer = "{\"seller\":[]}"
+        let fill = "{\"buyer\":{},\"rawHex\":\"abcd\"}"
+        let outcome = DexNativeBridge.completeFill(source: "buyer", readyIntentJson: ready, signedOfferJson: offer) { source, intent, signed in
+            XCTAssertEqual(source, "buyer")
+            XCTAssertEqual(intent, ready)
+            XCTAssertEqual(signed, offer)
+            return fill
+        }
+        guard case .resolved(let payload) = outcome else {
+            return XCTFail("Buyer completion must resolve the returned JSON")
+        }
+        XCTAssertEqual(payload, fill)
+
+        let rejected = DexNativeBridge.completeFill(source: "buyer", readyIntentJson: ready, signedOfferJson: offer) { _, _, _ in
+            throw ZingolibError.DexInsufficientFunds(message: "funding")
+        }
+        guard case .rejected(let code, _, _) = rejected else {
+            return XCTFail("Buyer completion must reject a native error")
+        }
+        XCTAssertEqual(code, "DexInsufficientFunds")
+    }
+
+
     // Every contract variant, paired with its stable rejection code.
     private let contractVariants: [(error: ZingolibError, code: String)] = [
         (ZingolibError.LightclientNotInitialized(message: "boom"), "LightclientNotInitialized"),
@@ -646,6 +713,13 @@ class FfiOutcomeTests: XCTestCase {
         (ZingolibError.Migration(message: "boom"), "Migration"),
         (ZingolibError.Mixnet(message: "boom"), "Mixnet"),
         (ZingolibError.WalletChainMismatch(message: "boom"), "WalletChainMismatch"),
+        (ZingolibError.DexInvalidTerms(message: "boom"), "DexInvalidTerms"),
+        (ZingolibError.DexStaleChain(message: "boom"), "DexStaleChain"),
+        (ZingolibError.DexIntentMissing(message: "boom"), "DexIntentMissing"),
+        (ZingolibError.DexIntentExpired(message: "boom"), "DexIntentExpired"),
+        (ZingolibError.DexSpentInput(message: "boom"), "DexSpentInput"),
+        (ZingolibError.DexInvalidSignature(message: "boom"), "DexInvalidSignature"),
+        (ZingolibError.DexInsufficientFunds(message: "boom"), "DexInsufficientFunds"),
     ]
 
     func testResolvedValuesPassThroughUnclassified() {
