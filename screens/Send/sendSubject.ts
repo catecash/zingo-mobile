@@ -6,7 +6,7 @@ import type {
 } from '@app/AppState';
 import { ValueTransferKindEnum } from '@app/wallet/enums';
 import Utils from '@app/utils';
-import { formatAmount } from '@app/utils/formatAmount';
+import { formatAmount, formatWalletAmount } from '@app/utils/formatAmount';
 import type { ComputingSubject } from '@app/walletBackend/transforms/sendSettlement';
 
 /** A TEX address only takes transparent funds, so a send to it goes in two transactions. */
@@ -36,7 +36,7 @@ export function transferSubject(
 ): ComputingSubject {
   const shield = vt.kind === ValueTransferKindEnum.Shield;
   return {
-    amount: formatAmount(vt.amount),
+    amount: formatWalletAmount(vt.amount, vt.amountAtomic),
     who: shield
       ? (translate('send.shield-who') as string)
       : addressBook.find(entry => entry.address === vt.address)?.label ||

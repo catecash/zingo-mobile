@@ -12,7 +12,7 @@ export const decimalSeparator = () =>
 const localize = (dotted: string) => dotted.replace('.', decimalSeparator());
 
 /** Formats a decimal atomic-unit string without passing through Number. */
-export function formatAtomicAmount(atomic: string, maxDecimals = 4): string {
+export function formatAtomicAmount(atomic: string, maxDecimals = 8): string {
   if (!/^\d+$/.test(atomic) || maxDecimals < 0 || maxDecimals > 8) {
     throw new Error('Invalid atomic amount');
   }
@@ -20,10 +20,14 @@ export function formatAtomicAmount(atomic: string, maxDecimals = 4): string {
   const whole = (value / 100000000n).toString();
   const fractional = (value % 100000000n)
     .toString()
-    .padStart(8, '0')
-    .slice(0, maxDecimals);
-  const trimmed = fractional.replace(/0+$/, '');
-  return localize(`${whole}.${trimmed || '0'}`);
+    .padStart(8, '0');
+  const cutFraction = fractional.slice(0, maxDecimals).replace(/0+$/, '');
+  const trimmed = !cutFraction && whole === '0' ? fractional.replace(/0+$/, '') : cutFraction;
+  return trimmed ? localize(`${whole}.${trimmed}`) : whole;
+}
+
+export function formatWalletAmount(amount: number, atomic?: string): string {
+  return atomic === undefined ? formatAmount(amount) : formatAtomicAmount(atomic);
 }
 
 /** Cuts `value` to `decimals` places without rounding, as dotted text. */

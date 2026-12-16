@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,7 +8,8 @@ import { openScanner } from '@app/navigation/navigate';
 import { useResult } from '@app/navigation/results';
 import { parseZcashURI } from '@app/uris';
 import { space8, space16, space20, useTheme } from '@app/theme';
-import { cate20Accounts, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
+import { cate20Accounts, cate20Intent, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
+import { loadSellerIntent, matchesSellerTerms, sellerHash } from '@app/services/cate20SellerStore';
 import Button from '@ui/primitives/Button';
 import Card from '@ui/widgets/Card';
 import Text from '@ui/primitives/Text';
@@ -19,8 +20,30 @@ import Cate20Sell from './Cate20Sell';
 type Pending = { source: string; nonce: string; txid: string };
 type TokenSnapshot = { accounts: Cate20Account[]; pending?: Pending; confirmed?: string };
 
+type SaleCheck = 'active' | 'uncertain' | 'clear';
+
+async function checkSale(chain: ChainNameEnum, walletId: string, account: Cate20Account,
+  ticker: string, tip: number, signal?: AbortSignal): Promise<SaleCheck> {
+  if (chain !== ChainNameEnum.catecashDevnetChainName) return 'clear';
+  try {
+    const sale = await loadSellerIntent(chain, walletId);
+    if (!sale || sale.seller !== account.address || sale.ticker !== ticker) return 'clear';
+    if (account.scannedHeight === account.tip && account.tip >= tip && account.tip > sale.expiryHeight)
+      return 'clear';
+    const lookup = await cate20Intent(chain, sale.txid, signal);
+    const seller = sellerHash(account.address);
+    if (!seller || lookup.kind !== 'intent' || !matchesSellerTerms(sale, seller, lookup.intent))
+      return 'uncertain';
+    const { status, scannedHeight, tip: relayTip } = lookup.intent;
+    if (scannedHeight !== relayTip || relayTip < Math.max(tip, account.tip)) return 'uncertain';
+    return status === 'accepted' ? 'active' : 'clear';
+  } catch {
+    return 'uncertain';
+  }
+}
+
 export default function Cate20Transfer({ initialTicker }: { initialTicker?: string }) {
-  const { addresses, readOnly, sendCate20Transfer, server, translate, walletId, walletChainName } = useContext(ContextAppLoaded);
+  const { addresses, info, readOnly, sendCate20Transfer, server, translate, walletId, walletChainName } = useContext(ContextAppLoaded);
   const { colors } = useTheme();
   const owners = useMemo(() => addresses?.filter(address => address.addressKind === AddressKindEnum.t)
     .map(address => address.address) ?? [], [addresses]);
@@ -38,6 +61,8 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
   const [selling, setSelling] = useState(false);
   const [pending, setPending] = useState<Pending | undefined>();
   const pendingKey = `cate20.pending.${walletId}`;
+  const [saleCheck, setSaleCheck] = useState<SaleCheck>();
+  const generation = useRef(0);
 
   useResult('cate20.address', code => {
     const scanned = code.trim();
@@ -99,20 +124,23 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
   };
 
   useFocusEffect(useCallback(() => {
+    if (selling) return;
     let active = true;
     setStatus('loading');
     load().then(snapshot => { if (active) show(snapshot); })
       .catch(() => { if (active) setStatus('error'); });
     return () => { active = false; };
-  }, [load]));
+  }, [load, selling]));
 
   const checkConfirmation = async () => {
+    const request = generation.current;
     setChecking(true);
     setMessage('');
     try {
-      show(await load());
+      const refreshed = await load();
+      if (generation.current === request) show(refreshed);
     } catch (cause) {
-      setMessage(String(cause));
+      if (generation.current === request) setMessage(String(cause));
     } finally {
       setChecking(false);
     }
@@ -126,15 +154,35 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
   const units = token ? parseTokenAmount(amount.trim(), token.decimals) : undefined;
   const available = token ? BigInt(token.amount) : 0n;
   const blocked = !!pending && pending.source === selectedAccount?.address;
-  const canReview = !!selectedAccount && !!token && !!units && units <= available &&
-    !!recipient.trim() && recipient.trim() !== selectedAccount.address && !readOnly && !busy && !blocked;
+  const tip = info.latestBlock ?? 0;
 
-  const submit = async () => {
-    if (!selectedAccount || !token || !units) return;
+  useFocusEffect(useCallback(() => {
+    setSaleCheck(undefined);
+    if (selling || status !== 'ready' || !selectedAccount || !selectedTicker) return;
+    const controller = new AbortController();
+    checkSale(walletChainName, walletId, selectedAccount, selectedTicker, tip, controller.signal)
+      .then(check => { if (!controller.signal.aborted) setSaleCheck(check); });
+    return () => {
+      controller.abort();
+      generation.current += 1;
+    };
+  }, [selling, status, walletChainName, walletId, selectedAccount, selectedTicker, tip]));
+
+  const warning = saleCheck === 'active' || saleCheck === 'uncertain' ? saleCheck : undefined;
+  const canReview = !!selectedAccount && !!token && !!units && units <= available &&
+    !!recipient.trim() && recipient.trim() !== selectedAccount.address && !readOnly && !busy && !blocked &&
+    saleCheck === 'clear';
+
+  const submit = async (request: number) => {
+    if (request !== generation.current || !canReview || !selectedAccount || !token || !units) return;
     setBusy(true);
     setMessage('');
     setConfirmed('');
     try {
+      const check = await checkSale(walletChainName, walletId, selectedAccount, token.ticker, tip);
+      if (request !== generation.current) return;
+      setSaleCheck(check);
+      if (check !== 'clear') return;
       const sent = await sendCate20Transfer({
         source: selectedAccount.address, ticker: token.ticker,
         amount: String(units), nonce: selectedAccount.nextNonce,
@@ -157,11 +205,15 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
     }
   };
 
-  const confirm = () => Alert.alert(
-    `Send ${selectedTicker.toUpperCase()}`,
-    `${amount.trim()} ${selectedTicker.toUpperCase()}\nTo: ${recipient.trim()}\nA CATE network fee will be paid from ${selectedAccount?.address}.`,
-    [{ text: 'Cancel', style: 'cancel' }, { text: 'Send', onPress: () => { submit(); } }],
-  );
+  const confirm = () => {
+    if (!canReview) return;
+    const request = generation.current;
+    Alert.alert(
+      `Send ${selectedTicker.toUpperCase()}`,
+      `${amount.trim()} ${selectedTicker.toUpperCase()}\nTo: ${recipient.trim()}\nA CATE network fee will be paid from ${selectedAccount?.address}.`,
+      [{ text: 'Cancel', style: 'cancel' }, { text: 'Send', onPress: () => { submit(request); } }],
+    );
+  };
 
   if (selling) return <Cate20Sell key={`${walletId}.${walletChainName}`} initialTicker={selectedTicker}
     onClose={() => setSelling(false)} />;
@@ -207,6 +259,14 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
         <Text variant="bodySmall" tone="muted">
           The source address needs confirmed transparent CATE for the network fee.
         </Text>
+        {warning && <>
+          <Text variant="bodySmall" tone="warning" testID="send.cate20.sale-warning">
+            {translate(`cate20-transfer.${warning}`) as string}
+          </Text>
+          <Button variant="text" title={translate('cate20-transfer.retry') as string}
+            onPress={() => { checkConfirmation(); }} busy={checking} disabled={busy || checking}
+            testID="send.cate20.sale-retry" />
+        </>}
         {blocked && <Text variant="bodySmall" tone="warning">
           Submitted transaction {pending.txid}. Check its confirmation status.
         </Text>}

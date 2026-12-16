@@ -352,6 +352,14 @@ export class SyncCoordinator {
         this.config.keepAwake(true);
       }
 
+      // statusSyncInfo may report a saved wallet before the live session publishes.
+      if (this.config.server?.chainName === 'catecash-devnet') {
+        try {
+          ss.sessionCaughtUp = JSON.parse(await RPCModule.syncCaughtUpInfo())?.caught_up === true;
+        } catch {
+          ss.sessionCaughtUp = false;
+        }
+      }
       // store SyncStatus object for a new screen
       this.config.onSyncStatusChanged(ss as RPCSyncStatusType);
     } catch (error) {

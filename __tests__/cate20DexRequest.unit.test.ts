@@ -11,6 +11,7 @@ import {
   cate20DexSubmitFill,
   cate20DexSubmitOffer,
   cate20DexTradeStatusRequest,
+  cate20DexValidatedTradeStatus,
 } from '@app/services/cate20Dex';
 import type {
   Cate20DexCoin,
@@ -102,6 +103,19 @@ test('intent submission sends the seller terms and editable anchor to the DEX', 
   });
 });
 
+test.each(['disconnect', 'missing-txid'])(
+  'Tests that submission reports uncertainty when the POST ends with %s', async failure => {
+    const fetcher = jest.spyOn(global, 'fetch');
+    if (failure === 'disconnect') fetcher.mockRejectedValueOnce(new Error('disconnected'));
+    else fetcher.mockResolvedValueOnce(reply({}, 201));
+    const terms = { ticker: 'CAT', amount: '1', nonce: '4', priceCatemoto: '5000', expiryHeight: '200' };
+    await expect(cate20DexSubmitIntent(chain, 'seller', terms, '2000', 'abcd')).resolves.toEqual({
+      kind: 'error', code: 'broadcast_unknown',
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  },
+);
+
 test('intent submission returns a coded DEX rejection', async () => {
   jest.spyOn(global, 'fetch').mockResolvedValueOnce(reply({ error: 'active_intent' }, 400));
   const terms = { ticker: 'CAT', amount: '1', nonce: '4',
@@ -186,6 +200,13 @@ test('buyer fill POST sends the buyer coin and completed raw transaction', async
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ buyer: coin, rawHex: 'abcd' }),
   });
+});
+
+test('Tests that a spent seller output can stop a listing before any fill transaction exists.', () => {
+  const spent = trade('spent', 0, null);
+  expect(cate20DexValidatedTradeStatus({ httpStatus: 200, body: spent }, txid)).toEqual(spent);
+  expect(cate20DexValidatedTradeStatus({ httpStatus: 200, body: { ...spent, confirmations: 1 } }, txid))
+    .toBeUndefined();
 });
 
 test('status GET forwards cancellation to fetch', async () => {

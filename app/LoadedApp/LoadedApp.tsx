@@ -138,7 +138,7 @@ import {
   closeOptionsPanel,
   OptionsPanelProvider,
 } from '@app/context/optionsPanel';
-import type { Cate20DeployArgs, Cate20DexIntentArgs, Cate20DexTradeArgs, Cate20SendArgs, SwapDepositArgs } from '@app/walletBackend';
+import type { Cate20DeployArgs, Cate20DexFillPreview, Cate20DexIntentArgs, Cate20DexIntentPreview, Cate20DexTradeArgs, Cate20SendArgs, SwapDepositArgs } from '@app/walletBackend';
 import { RPCSyncStatusType } from '@app/walletBackend/types/RPCSyncStatusType';
 import { rescanStep } from '@app/walletBackend/utils/syncProgress';
 import { RPCUfvkType } from '@app/walletBackend/types/RPCUfvkType';
@@ -756,8 +756,10 @@ export class LoadedAppClass extends Component<
       sendSwapDeposit: this.sendSwapDeposit,
       sendCate20Transfer: this.sendCate20Transfer,
       sendCate20Deploy: this.sendCate20Deploy,
+      previewCate20DexIntent: this.previewCate20DexIntent,
       createCate20DexIntent: this.createCate20DexIntent,
       signCate20DexOffer: this.signCate20DexOffer,
+      previewCate20DexFill: this.previewCate20DexFill,
       completeCate20DexFill: this.completeCate20DexFill,
       resumeSwapDeposit: this.resumeSwapDeposit,
       setServerOption: this.setServerOption,
@@ -818,7 +820,17 @@ export class LoadedAppClass extends Component<
       scrollToBottom: false,
     };
 
+    const dexWallet = (address: string) => {
+      const { walletId, walletChainName, addresses, readOnly, info, switching } = this.state;
+      if (readOnly || switching.kind === 'opening' || walletChainName !== ChainNameEnum.catecashDevnetChainName ||
+          this.sendPermitNow().kind === 'error' ||
+          !addresses?.some(entry => entry.addressKind === AddressKindEnum.t && entry.address === address))
+        return undefined;
+      return { id: walletId, tip: info.latestBlock };
+    };
     this.rpc = new WalletBackend({
+      sellerWallet: dexWallet,
+      buyerWallet: dexWallet,
       onBalanceChanged: this.setTotalBalance,
       onValueTransfersChanged: this.setValueTransfersList,
       onMessagesChanged: this.setMessagesList,
@@ -1184,6 +1196,7 @@ export class LoadedAppClass extends Component<
   };
 
   componentWillUnmount = async () => {
+    this.rpc.setReadOnly(true);
     clearTimeout(this.openingTimer);
     publishReport({ session: { kind: 'closed' } });
     await this.rpc.clearTimers();
@@ -1647,14 +1660,20 @@ export class LoadedAppClass extends Component<
   sendCate20Deploy = (args: Cate20DeployArgs): Promise<SendOutcome<string>> =>
     sendWhenPermitted(this.sendPermitNow, () => this.rpc.sendCate20Deploy(args));
 
-  createCate20DexIntent = (args: Cate20DexIntentArgs) =>
-    sendWhenPermitted(this.sendPermitNow, () => this.rpc.createCate20DexIntent(args));
+  previewCate20DexIntent = (args: Cate20DexIntentArgs) =>
+    sendWhenPermitted(this.sendPermitNow, () => this.rpc.previewCate20DexIntent(args));
+
+  createCate20DexIntent = (args: Cate20DexIntentArgs, reviewed: Cate20DexIntentPreview) =>
+    sendWhenPermitted(this.sendPermitNow, () => this.rpc.createCate20DexIntent(args, reviewed));
 
   signCate20DexOffer = (args: Cate20DexTradeArgs) =>
     sendWhenPermitted(this.sendPermitNow, () => this.rpc.signCate20DexOffer(args));
 
-  completeCate20DexFill = (args: Cate20DexTradeArgs) =>
-    sendWhenPermitted(this.sendPermitNow, () => this.rpc.completeCate20DexFill(args));
+  previewCate20DexFill = (args: Cate20DexTradeArgs) =>
+    sendWhenPermitted(this.sendPermitNow, () => this.rpc.previewCate20DexFill(args));
+
+  completeCate20DexFill = (args: Cate20DexTradeArgs, reviewed: Cate20DexFillPreview) =>
+    sendWhenPermitted(this.sendPermitNow, () => this.rpc.completeCate20DexFill(args, reviewed));
 
   resumeSwapDeposit = (): Promise<string[]> => this.rpc.resumeSwapDeposit();
 
@@ -2580,8 +2599,10 @@ export class LoadedAppClass extends Component<
       sendSwapDeposit: this.sendSwapDeposit,
       sendCate20Transfer: this.sendCate20Transfer,
       sendCate20Deploy: this.sendCate20Deploy,
+      previewCate20DexIntent: this.previewCate20DexIntent,
       createCate20DexIntent: this.createCate20DexIntent,
       signCate20DexOffer: this.signCate20DexOffer,
+      previewCate20DexFill: this.previewCate20DexFill,
       completeCate20DexFill: this.completeCate20DexFill,
       resumeSwapDeposit: this.resumeSwapDeposit,
       setServerOption: this.setServerOption,

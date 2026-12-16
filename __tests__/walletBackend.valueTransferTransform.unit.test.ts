@@ -2,6 +2,7 @@
  * @format
  */
 
+import { parseCatecashAmounts } from '@app/walletBackend/utils/catecashAtomicBalance';
 import { PoolEnum, ValueTransferKindEnum } from '@app/AppState';
 import { RPCValueTransfersKindEnum } from '@app/walletBackend/enums/RPCValueTransfersKindEnum';
 import { RPCValueTransfersStatusEnum } from '@app/walletBackend/enums/RPCValueTransfersStatusEnum';
@@ -21,6 +22,16 @@ function makeVt(
     ...overrides,
   };
 }
+
+test('preserves CATE history amounts and fees without rewriting memos', () => {
+  const memo = '{"value":123}';
+  const parsed = parseCatecashAmounts(
+    `{"value":9007199254740993,"transaction_fee":1,"memos":[${JSON.stringify(memo)}]}`,
+  );
+  expect(transformValueTransfer(makeVt(parsed), 1000, 1000, true)).toMatchObject({
+    amountAtomic: '9007199254740993', feeAtomic: '1', memos: [memo],
+  });
+});
 
 describe('transformValueTransfer — kind mapping', () => {
   const cases: [RPCValueTransfersKindEnum, ValueTransferKindEnum][] = [

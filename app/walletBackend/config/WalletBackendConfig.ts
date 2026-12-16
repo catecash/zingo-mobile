@@ -41,6 +41,8 @@ export type WalletBackendConfig = {
   mixnetSupported: boolean;
   keepAwake: (keep: boolean) => void;
   readOnly: boolean;
+  sellerWallet?: (address: string) => { id: string; tip: number } | undefined;
+  buyerWallet?: (address: string) => { id: string; tip: number } | undefined;
   server: ServerType;
   performanceLevel: RPCPerformanceLevelEnum;
 };

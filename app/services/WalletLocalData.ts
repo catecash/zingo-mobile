@@ -1,4 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ChainNameEnum } from '@app/AppState';
+import { sellerIntentKey } from './cate20SellerStore';
+import { forgetBuyerFill } from './cate20BuyerStore';
 import {
   SwapStore,
   SWAP_RECORDS_KEY_PREFIX,
@@ -48,6 +51,8 @@ async function forget(owner: string): Promise<void> {
   await AsyncStorage.removeItem(RECEIVE_PIN_KEY_PREFIX + owner);
   await AsyncStorage.removeItem(IRONWOOD_HIDDEN_KEY_PREFIX + owner);
   await AsyncStorage.removeItem(SAVED_BALANCE_KEY_PREFIX + owner);
+  await AsyncStorage.removeItem(sellerIntentKey(ChainNameEnum.catecashDevnetChainName, owner));
+  await forgetBuyerFill(ChainNameEnum.catecashDevnetChainName, owner);
 }
 
 /**

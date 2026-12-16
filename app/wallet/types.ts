@@ -1,6 +1,5 @@
 import { ChainNameEnum } from '@app/AppState/enums/ChainNameEnum';
 import { RPCValueTransfersStatusEnum } from '@app/walletBackend/enums/RPCValueTransfersStatusEnum';
-
 import { PoolEnum, TransactionTypeEnum, ValueTransferKindEnum } from './enums';
 
 export interface WalletType {
@@ -47,6 +46,8 @@ export interface TxDetailType {
 }
 
 export interface ValueTransferType {
+  amountAtomic?: string;
+  feeAtomic?: string;
   txid: string;
   kind: ValueTransferKindEnum;
   fee?: number;

@@ -28,7 +28,7 @@ import {
 import RPCModule from '@app/RPCModule';
 import { RPCUnifiedAddressType } from '@app/walletBackend/types/RPCUnifiedAddressType';
 import { RPCBalancesType } from '@app/walletBackend/types/RPCBalancesType';
-import { catecashAtomicBalance } from '@app/walletBackend/utils/catecashAtomicBalance';
+import { catecashAtomicBalance, parseCatecashAmounts } from '@app/walletBackend/utils/catecashAtomicBalance';
 import { RPCInfoType } from '@app/walletBackend/types/RPCInfoType';
 import { RPCWalletHeight } from '@app/walletBackend/types/RPCWalletHeightType';
 import { RPCValueTransfersType } from '@app/walletBackend/types/RPCValueTransfersType';
@@ -93,6 +93,10 @@ export class DataService {
     resetFreshness();
   }
 
+  private get catecash(): boolean {
+    return this.config.server?.chainName?.startsWith('catecash-') === true;
+  }
+
   async fetchTotalBalance() {
     if (this.fetchTotalBalanceLock) {
       return;
@@ -128,7 +132,7 @@ export class DataService {
         console.log('Internal Error balance');
         return;
       }
-      const balanceJSON: RPCBalancesType = await JSON.parse(balanceStr);
+      const balanceJSON: RPCBalancesType = this.catecash ? parseCatecashAmounts(balanceStr) : JSON.parse(balanceStr);
 
       const balance: TotalBalanceClass = {
         totalOrchardBalance:
@@ -149,11 +153,7 @@ export class DataService {
           Number(balanceJSON.confirmed_transparent_balance || 0) / 10 ** 8,
         totalSpendableBalance: (spendableJSON.spendable_balance || 0) / 10 ** 8,
       };
-      if (
-        this.config.server.chainName === 'catecash-devnet' ||
-        this.config.server.chainName === 'catecash-testnet' ||
-        this.config.server.chainName === 'catecash-mainnet'
-      ) {
+      if (this.catecash) {
         balance.catecashAtomic = catecashAtomicBalance(balanceJSON);
       }
       this.config.onBalanceChanged(balance);
@@ -480,7 +480,7 @@ export class DataService {
         return;
       }
       const valueTransfersJSON: RPCValueTransfersType =
-        await JSON.parse(valueTransfersStr);
+        this.catecash ? parseCatecashAmounts(valueTransfersStr) : JSON.parse(valueTransfersStr);
 
       const vtList: ValueTransferType[] =
         valueTransfersJSON?.value_transfers?.map((vt: RPCValueTransferType) => {
@@ -488,6 +488,7 @@ export class DataService {
             vt,
             this.lastServerBlockHeight,
             this.lastWalletBlockHeight,
+            this.catecash,
           );
           if (vt.txid.startsWith('xxxxxxxxx')) {
             console.log('server', this.lastServerBlockHeight);
@@ -530,7 +531,7 @@ export class DataService {
         console.log('Internal Error value transfers messages');
         return;
       }
-      const messagesJSON: RPCValueTransfersType = await JSON.parse(messagesStr);
+      const messagesJSON: RPCValueTransfersType = this.catecash ? parseCatecashAmounts(messagesStr) : JSON.parse(messagesStr);
 
       const mList: ValueTransferType[] =
         messagesJSON?.value_transfers?.map((m: RPCValueTransferType) => {
@@ -538,6 +539,7 @@ export class DataService {
             m,
             this.lastServerBlockHeight,
             this.lastWalletBlockHeight,
+            this.catecash,
           );
           if (m.txid.startsWith('xxxxxxxxx')) {
             console.log('valuetransfer messages zingolib: ', m);

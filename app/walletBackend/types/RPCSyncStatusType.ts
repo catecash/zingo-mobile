@@ -1,6 +1,7 @@
 import { RPCSyncScanRangeStatusType } from './RPCSyncScanRangeStatusType';
 
 export type RPCSyncStatusType = {
+  sessionCaughtUp?: boolean;
   scan_ranges?: RPCSyncScanRangeStatusType[];
   sync_start_height?: number;
   session_blocks_scanned?: number;

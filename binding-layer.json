@@ -11,15 +11,15 @@
     "ios": {
       "source": "ios/binding-layer-cache/ZingoBindings",
       "files": {
-        "build/Zingolib.xcframework/ios-arm64/libzingo.a": "sha256:4cd6866fdc279bf195b6c140fbf4d5c4de87fe9783e53d5d913273cc1310a2c8",
-        "build/Zingolib.xcframework/ios-arm64_x86_64-simulator/libzingo.a": "sha256:51bc521232c5b5053d6eccc4d32cf0a1e04961fe4e380eb69a9e02699dc30685",
-        "build/Sources/ZingoBindings/zingo.swift": "sha256:ac87968f2ca87b10f040feb8ed406cbe8e309b33f1df64ca648d550796ec2baa",
+        "build/Zingolib.xcframework/ios-arm64/libzingo.a": "sha256:0da3b3b001ba7b5f02a88122ad9ac8a689c73d04f72b2dfc219411403299d25b",
+        "build/Zingolib.xcframework/ios-arm64_x86_64-simulator/libzingo.a": "sha256:4fe00d2ffaebd48c621541e87a495efe1e5b1fbf8aa31e9d66ba222afdef1014",
+        "build/Sources/ZingoBindings/zingo.swift": "sha256:e09b12b0a5f2e81d3b37daee91ff8d11ecf17c88baa43e1462e0d98c29ab156d",
         "build/Zingolib.xcframework/Info.plist": "sha256:bb7cf4fea832999b9f0b79c93832cf4a2dc26682814e3d737a2642d17fa192ff"
       },
-      "commit": "226fb04c1eb64599563e837f6584675e8d3ece0c",
+      "commit": "361cb0d0af2b23fbf9e24e79a25940f8efd84039",
       "archive": {
-        "url": "https://github.com/catecash/zingolib/releases/download/ios-binding-226fb04c1/catecash-ios-binding-226fb04c1.zip",
-        "sha256": "sha256:8dc3cac7dadf677936dc09207d13922315f526cc4cf92df8546f9c4ae49451ed"
+        "url": "https://github.com/catecash/zingolib/releases/download/ios-binding-361cb0d0a/catecash-ios-binding-361cb0d0a.zip",
+        "sha256": "sha256:7e66c514ba1bf8e5eb4d6c5f28febb1f36dcbac270591280099425d2d7f72959"
       }
     }
   }

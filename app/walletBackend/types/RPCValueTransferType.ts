@@ -7,10 +7,10 @@ export type RPCValueTransferType = {
   datetime: number;
   status: RPCValueTransfersStatusEnum;
   blockheight: number;
-  transaction_fee?: number;
+  transaction_fee?: number | string;
   zec_price?: number;
   kind: RPCValueTransfersKindEnum;
-  value: number;
+  value: number | string;
   recipient_address?: string;
   // Pool lists arrive in protocol order: transparent, sapling, orchard,
   // ironwood. A transfer can span pools (e.g. an Orchard + Ironwood receive).

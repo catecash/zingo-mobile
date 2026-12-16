@@ -2,6 +2,15 @@ import {
   RPCBalancesType,
   RPCAtomicBalance,
 } from '@app/walletBackend/types/RPCBalancesType';
+// Preserve integer tokens before JSON.parse can round them. Consume complete
+// quoted strings so a memo containing JSON-like text is never rewritten.
+export function parseCatecashAmounts(json: string) {
+  const exact = json.replace(
+    /("(?:value|transaction_fee|(?:total|confirmed|unconfirmed)_[a-z]+_balance)"\s*:\s*)(\d+)(?=\s*[,}])|"(?:[^"\\]|\\.)*"/g,
+    (token, key, digits) => key ? `${key}"${digits}"` : token,
+  );
+  return JSON.parse(exact);
+}
 
 export function atomicString(value: RPCAtomicBalance | undefined): string {
   if (value == null) return '0';

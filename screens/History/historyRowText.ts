@@ -9,7 +9,7 @@ import {
   providerShortLabel,
 } from '@app/swap';
 import type { SwapRecordType } from '@app/swap';
-import { formatAmount } from '@app/utils/formatAmount';
+import { formatAmount, formatWalletAmount } from '@app/utils/formatAmount';
 import { isMemoLeg } from '@screens/Swap/swapLegs';
 import { transferStatus } from '@app/utils/transferStatus';
 
@@ -101,7 +101,7 @@ function transferRowTextOf(args: {
 }): RowText {
   const { vt, when, currency, usd, t, contactName } = args;
   const failed = vt.status === RPCValueTransfersStatusEnum.failed;
-  const amount = `${formatAmount(vt.amount)} ${currency}`;
+  const amount = `${formatWalletAmount(vt.amount, vt.amountAtomic)} ${currency}`;
   const base = { bottom: usd, titleMono: false };
   switch (vt.kind) {
     case ValueTransferKindEnum.Sent:
@@ -296,7 +296,7 @@ export function legRowText(args: {
   const received = vt.kind === ValueTransferKindEnum.Received;
   const fee =
     vt.fee && vt.fee > 0
-      ? ` · ${t('history.fee')} ${formatAmount(vt.fee)} ${currency}`
+      ? ` · ${t('history.fee')} ${formatWalletAmount(vt.fee, vt.feeAtomic)} ${currency}`
       : '';
   if (isMemoLeg(vt)) {
     return {
@@ -314,7 +314,7 @@ export function legRowText(args: {
     titleMono: false,
     line: time,
     lineAmount: fee,
-    top: `${received ? '+' : '−'}${formatAmount(vt.amount)} ${currency}`,
+    top: `${received ? '+' : '−'}${formatWalletAmount(vt.amount, vt.amountAtomic)} ${currency}`,
     topTone: received ? 'positive' : 'default',
     bottom: usd,
   };

@@ -10,6 +10,45 @@ import React
 import CryptoKit
 import ZingoBindings
 
+/// The selected input covers requiredCatemoto = anchorCatemoto + feeCatemoto.
+/// The signed transaction returns fundingCatemoto - requiredCatemoto to the seller
+/// as changeCatemoto, with "0" for exact funding.
+struct Cate20DexIntentPreviewWire: Codable {
+  let rawHex: String
+  let seller: String
+  let ticker: String
+  let amount: String
+  let nonce: String
+  let priceCatemoto: String
+  let feeCatemoto: String
+  let anchorCatemoto: String
+  let requiredCatemoto: String
+  let fundingTxid: String
+  let fundingVout: UInt32
+  let fundingCatemoto: String
+  let changeCatemoto: String
+  let expiryHeight: UInt32
+  let anchorVout: UInt32
+
+  func validateFunding() throws {
+    func atomic(_ text: String) throws -> UInt64 {
+      guard let amount = UInt64(text), String(amount) == text else {
+        throw ZingolibError.DexInvalidTerms(message: "Invalid catemoto amount.")
+      }
+      return amount
+    }
+    let anchor = try atomic(anchorCatemoto)
+    let fee = try atomic(feeCatemoto)
+    let (required, overflow) = anchor.addingReportingOverflow(fee)
+    let funding = try atomic(fundingCatemoto)
+    guard anchorVout == 1, anchor >= 1000, fee > 0, !overflow,
+          String(required) == requiredCatemoto, funding >= required,
+          String(funding - required) == changeCatemoto else {
+      throw ZingolibError.DexInvalidTerms(message: "Inconsistent intent funding.")
+    }
+  }
+}
+
 /// The outcome of an FFI call, classified by channel alone
 /// (zingo-mobile#1151): the value a call returns is resolved verbatim —
 /// never inspected for an error sentinel — and a thrown ZingolibError is
@@ -91,6 +130,96 @@ enum FfiOutcome {
 }
 
 enum DexNativeBridge {
+  static func intent(expiryHeight: NSNumber, using call: (UInt32) throws -> String) -> FfiOutcome {
+    guard let height = UInt32(exactly: expiryHeight.doubleValue), height > 0 else {
+      let message = "Intent expiry is out of range."
+      return .rejected(code: "invalid_expiry_height", message: message,
+                       error: ZingolibError.InvalidInput(message: message))
+    }
+    return FfiOutcome.of { try call(height) }
+  }
+
+  static func validateIntent(
+    json: String, relayTip: NSNumber,
+    using call: (Cate20DexIntentPreview, UInt32) throws -> Cate20DexValidation
+  ) -> FfiOutcome {
+    FfiOutcome.of {
+      guard let tip = UInt32(exactly: relayTip.doubleValue), tip > 0,
+            let p = try? JSONDecoder().decode(Cate20DexIntentPreviewWire.self, from: Data(json.utf8))
+      else { return "invalid_terms" }
+      do { try p.validateFunding() } catch { return "invalid_terms" }
+      let reviewed = Cate20DexIntentPreview(
+        rawHex: p.rawHex, seller: p.seller, ticker: p.ticker, amount: p.amount, nonce: p.nonce,
+        priceCatemoto: p.priceCatemoto, feeCatemoto: p.feeCatemoto, anchorCatemoto: p.anchorCatemoto,
+        requiredCatemoto: p.requiredCatemoto, fundingTxid: p.fundingTxid, fundingVout: p.fundingVout,
+        fundingCatemoto: p.fundingCatemoto, changeCatemoto: p.changeCatemoto,
+        expiryHeight: p.expiryHeight, anchorVout: p.anchorVout)
+      do {
+        switch try call(reviewed, tip) {
+        case .valid: return "valid"
+        case .feeChanged: return "fee_changed"
+        case .inputUnavailable: return "input_unavailable"
+        case .transactionExpired: return "transaction_expired"
+        case .invalidTerms: return "invalid_terms"
+        case .staleWalletData: return "stale_wallet_data"
+        case .intentExpired: return "intent_expired"
+        }
+      } catch {
+        throw ZingolibError.Wallet(message: "Intent validation failed.")
+      }
+    }
+  }
+
+  static func previewIntent(
+    expiryHeight: NSNumber,
+    using call: (UInt32) throws -> Cate20DexPreviewResult
+  ) -> FfiOutcome {
+    struct Success: Encodable {
+      let kind = "preview"
+      let preview: Cate20DexIntentPreviewWire
+    }
+    func failure(_ code: Cate20DexPreviewError) throws -> String {
+      let name: String
+      switch code {
+      case .invalidTerms: name = "invalid_terms"
+      case .staleWalletData: name = "stale_wallet_data"
+      case .insufficientFunds: name = "insufficient_funds"
+      }
+      return String(decoding: try JSONEncoder().encode(["kind": "error", "code": name]), as: UTF8.self)
+    }
+
+    return FfiOutcome.of {
+      guard let height = UInt32(exactly: expiryHeight.doubleValue), height > 0 else {
+        return try failure(.invalidTerms)
+      }
+      let preview: Cate20DexIntentPreview
+      let result: Cate20DexPreviewResult
+      do {
+        result = try call(height)
+      } catch {
+        throw ZingolibError.Wallet(message: "Intent preview failed.")
+      }
+      switch result {
+      case .error(let code): return try failure(code)
+      case .preview(let signed): preview = signed
+      }
+      let wire = Cate20DexIntentPreviewWire(
+        rawHex: preview.rawHex, seller: preview.seller, ticker: preview.ticker,
+        amount: preview.amount, nonce: preview.nonce, priceCatemoto: preview.priceCatemoto,
+        feeCatemoto: preview.feeCatemoto, anchorCatemoto: preview.anchorCatemoto,
+        requiredCatemoto: preview.requiredCatemoto, fundingTxid: preview.fundingTxid,
+        fundingVout: preview.fundingVout, fundingCatemoto: preview.fundingCatemoto,
+        changeCatemoto: preview.changeCatemoto, expiryHeight: preview.expiryHeight,
+        anchorVout: preview.anchorVout)
+      do {
+        try wire.validateFunding()
+      } catch {
+        return try failure(.invalidTerms)
+      }
+      return String(decoding: try JSONEncoder().encode(Success(preview: wire)), as: UTF8.self)
+    }
+  }
+
   static func signOffer(
     source: String,
     readyIntentJson: String,
@@ -1862,16 +1991,43 @@ class RPCModule: NSObject {
 
   @objc(cate20DexBuildIntent:ticker:amount:nonce:priceCatemoto:expiryHeight:anchorCatemoto:resolve:reject:)
   func cate20DexBuildIntent(_ source: String, ticker: String, amount: String, nonce: String, priceCatemoto: String, expiryHeight: NSNumber, anchorCatemoto: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-      guard expiryHeight.doubleValue.isFinite,
-            expiryHeight.doubleValue >= 1,
-            expiryHeight.doubleValue.rounded(.towardZero) == expiryHeight.doubleValue,
-            expiryHeight.uint64Value <= UInt64(UInt32.max) else {
-        reject("invalid_expiry_height", "Intent expiry is out of range.", nil)
-        return
-      }
       DispatchQueue.global(qos: .userInitiated).async {
-        FfiOutcome.of { try ZingoBindings.cate20DexBuildIntent(source: source, ticker: ticker, amount: amount, nonce: nonce, priceCatemoto: priceCatemoto, expiryHeight: expiryHeight.uint32Value, anchorCatemoto: anchorCatemoto) }.settle(resolve: resolve, reject: reject)
+        DexNativeBridge.intent(expiryHeight: expiryHeight) { height in
+          try ZingoBindings.cate20DexBuildIntent(source: source, ticker: ticker, amount: amount,
+            nonce: nonce, priceCatemoto: priceCatemoto, expiryHeight: height, anchorCatemoto: anchorCatemoto)
+        }.settle(resolve: resolve, reject: reject)
       }
+  }
+
+  @objc(cate20DexPreviewIntent:ticker:amount:nonce:priceCatemoto:expiryHeight:anchorCatemoto:resolve:reject:)
+  func cate20DexPreviewIntent(_ source: String, ticker: String, amount: String, nonce: String,
+                             priceCatemoto: String, expiryHeight: NSNumber, anchorCatemoto: String,
+                             resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    DispatchQueue.global(qos: .userInitiated).async {
+      DexNativeBridge.previewIntent(expiryHeight: expiryHeight) { height in
+        try ZingoBindings.cate20DexPreviewIntent(source: source, ticker: ticker, amount: amount,
+          nonce: nonce, priceCatemoto: priceCatemoto, expiryHeight: height, anchorCatemoto: anchorCatemoto)
+      }.settle(resolve: resolve, reject: reject)
+    }
+  }
+
+  @objc(cate20DexIntentTxid:resolve:reject:)
+  func cate20DexIntentTxid(_ rawHex: String, resolve: @escaping RCTPromiseResolveBlock,
+                           reject: @escaping RCTPromiseRejectBlock) {
+    DispatchQueue.global(qos: .userInitiated).async {
+      FfiOutcome.of { try ZingoBindings.cate20DexIntentTxid(rawHex: rawHex) }
+        .settle(resolve: resolve, reject: reject)
+    }
+  }
+
+  @objc(cate20DexValidateIntent:relayTip:resolve:reject:)
+  func cate20DexValidateIntent(_ json: String, relayTip: NSNumber,
+                               resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    DispatchQueue.global(qos: .userInitiated).async {
+      DexNativeBridge.validateIntent(json: json, relayTip: relayTip) { preview, tip in
+        try ZingoBindings.cate20DexValidateIntent(preview: preview, relayTip: tip)
+      }.settle(resolve: resolve, reject: reject)
+    }
   }
 
   @objc(cate20DexSignOffer:readyIntentJson:resolve:reject:)
