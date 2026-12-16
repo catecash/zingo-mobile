@@ -72,7 +72,13 @@ test('Tests that forgetting a wallet clears its swaps, pin and hidden notice and
   seed(ID_1);
   seed(ID_2);
 
+  const intentKey = `cate20:seller:v1:catecash-devnet:${ID_2}`;
+  disk.set(intentKey, 'pending');
+  const fillKey = `cate20:buyer:v1:catecash-devnet:${ID_2}`;
+  disk.set(fillKey, 'pending');
   await forgetWallet(ID_2);
+  expect(disk.has(intentKey)).toBe(false);
+  expect(disk.has(fillKey)).toBe(false);
 
   expect(keysOf(ID_2)).toEqual([]);
   expect(keysOf(ID_1)).toHaveLength(3);

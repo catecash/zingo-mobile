@@ -32,7 +32,7 @@ describe('on a device with a decimal comma', () => {
   });
 
   test('Tests that a 128-bit Catecash amount formats exactly above 2^53', () => {
-    expect(formatAtomicAmount('9007199254740993')).toBe('90071992,5474');
+    expect(formatAtomicAmount('9007199254740993')).toBe('90071992,54740993');
     expect(
       formatAtomicAmount('340282366920938463463374607431768211455', 8),
     ).toBe('3402823669209384634633746074317,68211455');
@@ -72,6 +72,13 @@ describe('on a device with a decimal comma', () => {
 describe('on a device with a decimal dot', () => {
   beforeEach(() => {
     mockSeparators = { decimalSeparator: '.', groupingSeparator: ',' };
+  });
+
+  test.each([
+    ['0', '0'], ['1', '0.00000001'], ['1000', '0.00001'], ['2000', '0.00002'],
+    ['5000', '0.00005'], ['100000000', '1'], ['100000001', '1.00000001'],
+  ])('shows %s catemoto without rounding', (atomic, display) => {
+    expect(formatAtomicAmount(atomic)).toBe(display);
   });
 
   test('Tests that an amount takes the dot', () => {

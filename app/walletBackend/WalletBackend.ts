@@ -6,6 +6,8 @@ import { SyncCoordinator } from './modules/SyncCoordinator';
 import {
   Cate20DeployArgs,
   Cate20DexIntentArgs,
+  Cate20DexFillPreview,
+  Cate20DexIntentPreview,
   Cate20DexTradeArgs,
   Cate20SendArgs,
   SwapDepositArgs,
@@ -115,16 +117,24 @@ export default class WalletBackend {
     return this.transactionService.sendCate20Deploy(args);
   }
 
-  async createCate20DexIntent(args: Cate20DexIntentArgs) {
-    return this.transactionService.createCate20DexIntent(args);
+  async previewCate20DexIntent(args: Cate20DexIntentArgs) {
+    return this.transactionService.previewCate20DexIntent(args);
+  }
+
+  async createCate20DexIntent(args: Cate20DexIntentArgs, reviewed: Cate20DexIntentPreview) {
+    return this.transactionService.createCate20DexIntent(args, reviewed);
   }
 
   async signCate20DexOffer(args: Cate20DexTradeArgs) {
     return this.transactionService.signCate20DexOffer(args);
   }
 
-  async completeCate20DexFill(args: Cate20DexTradeArgs) {
-    return this.transactionService.completeCate20DexFill(args);
+  async previewCate20DexFill(args: Cate20DexTradeArgs) {
+    return this.transactionService.previewCate20DexFill(args);
+  }
+
+  async completeCate20DexFill(args: Cate20DexTradeArgs, reviewed: Cate20DexFillPreview) {
+    return this.transactionService.completeCate20DexFill(args, reviewed);
   }
 
   async resumeSwapDeposit() {

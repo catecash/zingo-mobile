@@ -1,7 +1,7 @@
 import { ChainNameEnum } from '@app/AppState';
 import type { ErrorKeyed } from '@app/AppState/types/Result';
 
-function endpoint(chain: ChainNameEnum): { explorer: string; relay: string; network: string } {
+export function endpoint(chain: ChainNameEnum): { explorer: string; relay: string; network: string } {
   if (chain === ChainNameEnum.catecashDevnetChainName)
     return { explorer: 'https://scan-devnet.catecash.com',
       relay: 'https://relay-devnet.catecash.com', network: 'devnet' };
@@ -149,13 +149,14 @@ const intentFailure = (code: Cate20IntentLookupErrorCode): Cate20IntentFailure =
   return { kind: 'error', code, errorKey: keys[code] };
 };
 
-export async function cate20Intent(chain: ChainNameEnum, txid: string): Promise<Cate20IntentLookupResult> {
+export async function cate20Intent(chain: ChainNameEnum, txid: string, signal?: AbortSignal): Promise<Cate20IntentLookupResult> {
   if (chain !== ChainNameEnum.catecashDevnetChainName)
     return intentFailure('unsupported_network');
   if (!isHash(txid)) return intentFailure('invalid_intent_id');
   let response: Response;
   try {
-    response = await fetch(`${endpoint(chain).relay}/intent/${txid}`);
+    const url = `${endpoint(chain).relay}/intent/${txid}`;
+    response = await (signal ? fetch(url, { signal }) : fetch(url));
   } catch {
     return intentFailure('relay_unavailable');
   }

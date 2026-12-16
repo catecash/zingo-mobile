@@ -12,6 +12,180 @@ import React
 import XCTest
 import ZingoBindings
 
+class Cate20DexIntentPreviewWireTests: XCTestCase {
+    func testTransactionIdRejectsMalformedSignedBytes() {
+        XCTAssertThrowsError(try ZingoBindings.cate20DexIntentTxid(rawHex: "abcd"))
+    }
+
+    private func fundingPreview(fee: String = "1000", anchor: String = "2000",
+                                required: String = "3000", funding: String = "3000",
+                                change: String = "0") -> FfiOutcome {
+        DexNativeBridge.previewIntent(expiryHeight: 100) { height in
+            .preview(preview: Cate20DexIntentPreview(rawHex: "abcd", seller: "seller", ticker: "CAT",
+                amount: "1", nonce: "2", priceCatemoto: "1000",
+                feeCatemoto: fee, anchorCatemoto: anchor, requiredCatemoto: required,
+                fundingTxid: String(repeating: "ab", count: 32), fundingVout: 0,
+                fundingCatemoto: funding, changeCatemoto: change, expiryHeight: height, anchorVout: 1))
+        }
+    }
+
+    func testConfirmationPreservesReviewedBytesAndMapsValidationStatuses() throws {
+        guard case .resolved(let json) = fundingPreview() else { return XCTFail("Expected preview") }
+        let envelope = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+        let data = try JSONSerialization.data(withJSONObject: XCTUnwrap(envelope?["preview"]))
+        let statuses: [(Cate20DexValidation, String)] = [
+            (.valid, "valid"), (.inputUnavailable, "input_unavailable"), (.feeChanged, "fee_changed"),
+            (.transactionExpired, "transaction_expired"), (.staleWalletData, "stale_wallet_data"),
+            (.intentExpired, "intent_expired"), (.invalidTerms, "invalid_terms")
+        ]
+        for (status, expected) in statuses {
+            let outcome = DexNativeBridge.validateIntent(json: String(decoding: data, as: UTF8.self),
+                                                          relayTip: 90) { preview, tip in
+                XCTAssertEqual(tip, 90)
+                XCTAssertEqual(preview.rawHex, "abcd")
+                XCTAssertEqual(preview.fundingTxid, String(repeating: "ab", count: 32))
+                XCTAssertEqual(preview.requiredCatemoto, "3000")
+                XCTAssertEqual(preview.nonce, "2")
+                return status
+            }
+            guard case .resolved(let value) = outcome else { return XCTFail("Expected status") }
+            XCTAssertEqual(value, expected)
+        }
+    }
+
+    func testMalformedConfirmationStopsBeforeWalletAccess() {
+        let result = DexNativeBridge.validateIntent(json: "{}", relayTip: 90) { _, _ in
+            XCTFail("Malformed request reached wallet")
+            return .valid
+        }
+        guard case .resolved(let value) = result else { return XCTFail("Expected invalid terms") }
+        XCTAssertEqual(value, "invalid_terms")
+    }
+
+    func testExactFundingReturnsZeroChange() throws {
+        guard case .resolved(let json) = fundingPreview() else { return XCTFail("Expected exact funding") }
+        struct Success: Decodable {
+            let kind: String
+            let preview: Cate20DexIntentPreviewWire
+        }
+        let result = try JSONDecoder().decode(Success.self, from: Data(json.utf8))
+        XCTAssertEqual(result.kind, "preview")
+        let wire = result.preview
+        XCTAssertEqual(wire.fundingCatemoto, wire.requiredCatemoto)
+        XCTAssertEqual(wire.changeCatemoto, "0")
+    }
+
+    func testInconsistentFundingReturnsInvalidTerms() throws {
+        for outcome in [
+            fundingPreview(fee: "1001"), fundingPreview(fee: "0", anchor: "3000"),
+            fundingPreview(required: "2999"), fundingPreview(funding: "2999"),
+            fundingPreview(funding: "4000"), fundingPreview(change: "1"),
+            fundingPreview(change: "00"), fundingPreview(fee: "+1000"),
+            fundingPreview(funding: "-1"), fundingPreview(change: "1.5"),
+            fundingPreview(fee: "1", anchor: String(UInt64.max), required: "0", funding: "0"),
+            fundingPreview(funding: "18446744073709551616")
+        ] {
+            try assertError(outcome, "invalid_terms")
+        }
+    }
+
+    func testPreviewPreservesAllFieldsAcrossJSON() throws {
+        let txid = String(repeating: "ab", count: 32)
+        let outcome = DexNativeBridge.previewIntent(expiryHeight: NSNumber(value: UInt32.max)) { height in
+            .preview(preview: Cate20DexIntentPreview(rawHex: "deadbeef", seller: "seller-address", ticker: "CAT",
+                amount: "18446744073709551616", nonce: "42", priceCatemoto: "9007199254740993",
+                feeCatemoto: "1000", anchorCatemoto: "2000", requiredCatemoto: "3000",
+                fundingTxid: txid, fundingVout: 7, fundingCatemoto: "9007199254740995",
+                changeCatemoto: "9007199254737995", expiryHeight: height, anchorVout: 1))
+        }
+        guard case .resolved(let json) = outcome else { return XCTFail("Expected a preview") }
+        let fields = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? NSDictionary
+        let expected: NSDictionary = [
+            "rawHex": "deadbeef", "seller": "seller-address", "ticker": "CAT",
+            "amount": "18446744073709551616", "nonce": "42", "priceCatemoto": "9007199254740993",
+            "feeCatemoto": "1000", "anchorCatemoto": "2000", "requiredCatemoto": "3000",
+            "fundingTxid": txid, "fundingVout": 7, "fundingCatemoto": "9007199254740995",
+            "changeCatemoto": "9007199254737995", "expiryHeight": 4294967295, "anchorVout": 1
+        ]
+        XCTAssertEqual(fields, ["kind": "preview", "preview": expected] as NSDictionary)
+    }
+
+    func testInvalidExpiryStopsBeforeSigning() throws {
+        for height in [0, -1, 1.5, 4294967296, Double.infinity, Double.nan] {
+            let outcome = DexNativeBridge.previewIntent(expiryHeight: NSNumber(value: height)) { _ in
+                XCTFail("Invalid height reached the wallet")
+                throw ZingolibError.DexInvalidTerms(message: "invalid")
+            }
+            try assertError(outcome, "invalid_terms")
+        }
+    }
+
+    private func assertError(_ outcome: FfiOutcome, _ code: String) throws {
+        guard case .resolved(let json) = outcome else { return XCTFail("Expected tagged error") }
+        let fields = try JSONDecoder().decode([String: String].self, from: Data(json.utf8))
+        XCTAssertEqual(fields, ["kind": "error", "code": code])
+    }
+
+    func testTaggedErrorsExposeOnlyStableCodes() throws {
+        let errors: [(Cate20DexPreviewError, String)] = [
+            (.invalidTerms, "invalid_terms"), (.staleWalletData, "stale_wallet_data"),
+            (.insufficientFunds, "insufficient_funds")
+        ]
+        for (error, code) in errors {
+            try assertError(DexNativeBridge.previewIntent(expiryHeight: 100) { _ in
+                .error(code: error)
+            }, code)
+        }
+    }
+
+    func testUnexpectedFailureHidesNativeDiagnostics() {
+        let outcome = DexNativeBridge.previewIntent(expiryHeight: 100) { _ in
+            throw ZingolibError.Wallet(message: "private diagnostic")
+        }
+        guard case .rejected(let code, let message, _) = outcome else { return XCTFail("Expected rejection") }
+        XCTAssertEqual(code, "Wallet")
+        XCTAssertEqual(message, "Intent preview failed.")
+    }
+
+    func testGeneratedBindingRejectsInvalidAnchorBeforeOpeningWallet() throws {
+        let outcome = DexNativeBridge.previewIntent(expiryHeight: 100) { height in
+            try ZingoBindings.cate20DexPreviewIntent(source: "seller", ticker: "CAT",
+                amount: "1", nonce: "2", priceCatemoto: "1", expiryHeight: height, anchorCatemoto: "999")
+        }
+        try assertError(outcome, "invalid_terms")
+    }
+
+    func testDecimalStringsAndIntegerOutputIndices() throws {
+        let json = """
+        {"rawHex":"00","seller":"seller-address","ticker":"CAT","amount":"1","nonce":"2",\
+        "priceCatemoto":"9007199254740993","feeCatemoto":"1000",\
+        "anchorCatemoto":"2000","requiredCatemoto":"3000",\
+        "fundingTxid":"abababababababababababababababababababababababababababababababab",\
+        "fundingVout":0,"fundingCatemoto":"9007199254740993",\
+        "changeCatemoto":"9007199254737993","expiryHeight":4294967295,"anchorVout":1}
+        """
+        let preview = try JSONDecoder().decode(Cate20DexIntentPreviewWire.self,
+            from: Data(json.utf8))
+        XCTAssertEqual(preview.priceCatemoto, "9007199254740993")
+        XCTAssertEqual(preview.fundingCatemoto, "9007199254740993")
+        XCTAssertEqual(preview.expiryHeight, UInt32.max)
+        XCTAssertEqual(preview.anchorVout, 1)
+    }
+
+    func testFractionalOrOverflowingIndicesReject() {
+        let json = """
+        {"rawHex":"00","seller":"seller-address","ticker":"CAT","amount":"1","nonce":"2",\
+        "priceCatemoto":"1","feeCatemoto":"1000",\
+        "anchorCatemoto":"2000","requiredCatemoto":"3000",\
+        "fundingTxid":"abababababababababababababababababababababababababababababababab",\
+        "fundingVout":1.5,"fundingCatemoto":"3000",\
+        "changeCatemoto":"0","expiryHeight":4294967296,"anchorVout":1}
+        """
+        XCTAssertThrowsError(try JSONDecoder().decode(Cate20DexIntentPreviewWire.self,
+            from: Data(json.utf8)))
+    }
+}
+
 enum Seeds {
     static let HOSPITAL = "hospital museum valve antique skate museum unfold vocal weird milk scale social vessel identify crowd hospital control album rib bulb path oven civil tank"
 }
@@ -641,7 +815,7 @@ class FfiOutcomeTests: XCTestCase {
     }
 
     func testDexSignOfferForwardsJsonAndPreservesOutcome() {
-        let ready = "{\"status\":\"accepted\"}"
+        let ready = "{\"status\":\"accepted\",\"reviewedAnchorCatemoto\":\"2000\"}"
         let signed = "{\"seller\":[]}"
         let outcome = DexNativeBridge.signOffer(source: "seller", readyIntentJson: ready) { source, json in
             XCTAssertEqual(source, "seller")
@@ -662,10 +836,28 @@ class FfiOutcomeTests: XCTestCase {
         XCTAssertEqual(code, "DexSpentInput")
     }
 
+    func testDexOfferRequiresReviewedAnchorBeforeWalletAccess() {
+        let txid = String(repeating: "ab", count: 32)
+        let payload = """
+        {"status":"accepted","network":"devnet","txid":"\(txid)","id":"\(txid):1","anchorVout":1,
+        "seller":"\(String(repeating: "cd", count: 20))","ticker":"CAT","amount":"1","nonce":"2",
+        "priceCatemoto":"5000","expiryHeight":200,"acceptedHeight":90,"scannedHeight":100,
+        "scannedHash":"\(txid)","tip":100,"confirmations":11,"intentActivationHeight":1}
+        """
+        let outcome = DexNativeBridge.signOffer(source: "seller", readyIntentJson: payload) { source, json in
+            try ZingoBindings.cate20DexSignOffer(source: source, readyIntentJson: json)
+        }
+        guard case .rejected(let code, _, _) = outcome else { return XCTFail("Expected anchor validation") }
+        XCTAssertEqual(code, "DexInvalidTerms")
+    }
+
     func testDexCompleteFillForwardsJsonAndPreservesOutcome() {
         let ready = "{\"status\":\"accepted\"}"
         let offer = "{\"seller\":[]}"
-        let fill = "{\"buyer\":{},\"rawHex\":\"abcd\"}"
+        let fill = """
+        {"buyer":{},"rawHex":"abcd","txid":"\(String(repeating: "ab", count: 32))",
+        "feeCatemoto":"4000","requiredCatemoto":"9007199254740993","changeCatemoto":"0"}
+        """
         let outcome = DexNativeBridge.completeFill(source: "buyer", readyIntentJson: ready, signedOfferJson: offer) { source, intent, signed in
             XCTAssertEqual(source, "buyer")
             XCTAssertEqual(intent, ready)

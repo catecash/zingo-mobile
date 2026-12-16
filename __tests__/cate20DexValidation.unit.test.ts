@@ -8,6 +8,8 @@ import {
   cate20DexFullSignedOffer,
   cate20DexPublishedOffer,
   cate20DexBroadcastFill,
+  cate20DexVerifiedPurchase,
+  parseCate20DexCompletedFill,
 } from '@app/services/cate20Dex';
 import type {
   Cate20DexCoin,
@@ -17,7 +19,8 @@ import type {
 const chain = ChainNameEnum.catecashDevnetChainName;
 const txid = 'ab'.repeat(32);
 const hash = 'cd'.repeat(32);
-const seller = 'ef'.repeat(20);
+const seller = '751e76e8199196d454941c45d1b3a323f1433bd6';
+const pubkey = [...Buffer.from('0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798', 'hex')];
 const genesis =
   '6b9c4d783359202111571c123309b2c0511d1bf9036f74dee4921f04e1f0a9cf';
 const intent = {
@@ -48,8 +51,8 @@ const coin = (
   txid: tx,
   vout,
   value_zat,
-  pubkey: [2, ...Array(32).fill(1)],
-  script_sig: [],
+  pubkey,
+  script_sig: [9, 48, 6, 2, 1, 1, 2, 1, 1, 131, 33, ...pubkey],
 });
 const record =
   '4341545302010153414c4500000000' +
@@ -191,6 +194,28 @@ test('summary data cannot satisfy the full signed offer lookup', async () => {
   });
 });
 
+test.each([
+  ['seller key', { pubkey: [3, ...pubkey.slice(1)] }],
+  ['missing signature', { script_sig: [] }],
+  ['hash mode', { script_sig: [9, 48, 6, 2, 1, 1, 2, 1, 1, 1, 33, ...pubkey] }],
+  ['malformed signature', { script_sig: [9, 48, 6, 2, 1, 1, 3, 1, 1, 131, 33, ...pubkey] }],
+  ['duplicate outpoint', { txid: signed.seller[0].txid, vout: 1 }],
+] as const)('Tests that offer validation rejects a changed %s.', async (_, change) => {
+  const offer = { ...signed, seller: [signed.seller[0], { ...signed.seller[1], ...change }] };
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(reply({ ...open, offer }));
+  await expect(cate20DexOfferDetails(chain, txid)).resolves.toMatchObject({ code: 'invalid_response' });
+});
+
+test.each([
+  { id: 'fe'.repeat(32) }, { seller: 'ff'.repeat(20) }, { txid: 'ab'.repeat(32) },
+  { status: 'spent' }, { relayTip: { ...relayTip, hash: 'ff'.repeat(32) } },
+  { intent: { ...intent, tip: 51 } },
+  { offer: { ...signed, seller: [signed.seller[0], { ...signed.seller[1], vout: 4 }] } },
+])('Tests that an inconsistent open receipt blocks publication success (%j).', async change => {
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(reply({ ...open, ...change }, 201));
+  await expect(cate20DexPublishedOffer(chain, signed)).resolves.toMatchObject({ code: 'invalid_response' });
+});
+
 test('seller and buyer submission responses require exact IDs and states', async () => {
   const fetcher = jest.spyOn(global, 'fetch');
   fetcher.mockResolvedValueOnce(reply(open, 201));
@@ -215,4 +240,66 @@ test('seller and buyer submission responses require exact IDs and states', async
   expect(
     await cate20DexBroadcastFill(chain, txid, signed.seller[0], 'abcd'),
   ).toMatchObject({ kind: 'error', code: 'invalid_response' });
+});
+
+const buyerCoin = { ...coin(Array(32).fill(1), 0, 3000), script_sig: [] };
+const completed = {
+  buyer: buyerCoin, rawHex: 'aabb', txid: 'ef'.repeat(32),
+  feeCatemoto: '1000', changeCatemoto: '1000', requiredCatemoto: '2000',
+};
+
+test('Tests that funding can cover a purchase exactly or include non-dust change.', () => {
+  expect(parseCate20DexCompletedFill(completed, seller, '1000')).toEqual(completed);
+  const exact = { ...completed, buyer: { ...buyerCoin, value_zat: 2000 }, changeCatemoto: '0' };
+  expect(parseCate20DexCompletedFill(exact, seller, '1000')).toEqual(exact);
+  expect(parseCate20DexCompletedFill(completed, '08'.repeat(20), '1000')).toBeUndefined();
+});
+
+test.each([
+  { rawHex: 'abc' }, { txid: 'ff' }, { feeCatemoto: 1000 }, { feeCatemoto: '0' },
+  { feeCatemoto: '18446744073709551616' }, { requiredCatemoto: '2001' },
+  { changeCatemoto: '0' }, { buyer: { ...buyerCoin, script_sig: [1] } },
+  { changeCatemoto: '999', buyer: { ...buyerCoin, value_zat: 2999 } },
+])('Tests that malformed completed purchase data is rejected (%j).', change => {
+  expect(parseCate20DexCompletedFill({ ...completed, ...change }, seller, '1000')).toBeUndefined();
+});
+
+const openStatus = { id: txid, status: 'open', txid: summary.txid, confirmations: 0, relayTip };
+const purchaseReplies = (relay = intent, ready = intent, status = openStatus, detail = open) =>
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(reply(status)).mockResolvedValueOnce(reply(detail))
+    .mockResolvedValueOnce(reply(relay)).mockResolvedValueOnce(reply(ready));
+
+test('Tests that a purchase requires agreement between the relay, DEX and open listing.', async () => {
+  const fetcher = purchaseReplies();
+  await expect(cate20DexVerifiedPurchase(chain, txid, '01'.repeat(20), 50))
+    .resolves.toEqual({ kind: 'signedOffer', data: open });
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  expect(fetcher.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);
+});
+
+test.each([
+  { nonce: '1' }, { seller: '02'.repeat(20) }, { ticker: 'X' }, { amount: '12' },
+  { priceCatemoto: '1' }, { expiryHeight: 99 }, { intentActivationHeight: 2 }, { scannedHash: txid },
+])('Tests that inconsistent relay terms prevent buyer signing (%j).', async change => {
+  purchaseReplies({ ...intent, ...change });
+  await expect(cate20DexVerifiedPurchase(chain, txid, '01'.repeat(20), 50)).resolves.toMatchObject({ kind: 'error' });
+});
+
+test.each(['ready', 'wallet', 'seller', 'closed', 'stale'])(
+  'Tests that invalid purchase readiness blocks signing (%s).', async reason => {
+    purchaseReplies(intent, reason === 'ready' ? { ...intent, nonce: '2' } : intent,
+      reason === 'closed' ? { ...openStatus, status: 'spent' } : openStatus,
+      reason === 'stale' ? { ...open, intent: { ...intent, tip: 51 } } : open);
+    await expect(cate20DexVerifiedPurchase(chain, txid, reason === 'seller' ? seller : '01'.repeat(20),
+      reason === 'wallet' ? 51 : 50)).resolves.toMatchObject({ kind: 'error' });
+  },
+);
+
+test.each([
+  [400, 'request_rejected', 'invalid_response'],
+  [500, 'outpoint_spent', 'invalid_response'],
+  [400, 'outpoint_spent', 'request_rejected'],
+] as const)('Tests that only known pre-broadcast rejections release a purchase (%i, %s).', async (status, error, code) => {
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(reply({ error }, status));
+  await expect(cate20DexBroadcastFill(chain, txid, buyerCoin, 'abcd')).resolves.toMatchObject({ code });
 });

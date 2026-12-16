@@ -1,10 +1,23 @@
 import {
+  buyerSyncReady,
   rescanStep,
   scanInProgress,
 } from '@app/walletBackend/utils/syncProgress';
 import { RPCSyncStatusType } from '@app/walletBackend/types/RPCSyncStatusType';
 
 const status = (s: Partial<RPCSyncStatusType>) => s as RPCSyncStatusType;
+
+test('buyer requires a current session even when the saved wallet reports complete', () => {
+  const saved: RPCSyncStatusType = JSON.parse(
+    '{"sync_start_height":1,"scan_ranges":[{"priority":"Scanned","start_block":"1","end_block":"100"}]}',
+  );
+  expect(buyerSyncReady(saved, 100)).toBe(false);
+  const synced = { ...saved, sessionCaughtUp: true };
+  expect(buyerSyncReady(synced, 100)).toBe(true);
+  expect(buyerSyncReady(synced, 99)).toBe(false);
+  expect(buyerSyncReady(synced, 101)).toBe(false);
+  expect(buyerSyncReady({ ...synced, scan_ranges: [] }, 100)).toBe(false);
+});
 
 describe('scanInProgress', () => {
   test('empty status reads as not scanning', () => {

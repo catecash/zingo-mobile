@@ -1,4 +1,14 @@
+import { RPCSyncScanRangePriorityStatusEnum } from '@app/walletBackend/enums/RPCSyncScanRangePriorityStatusEnum';
 import { RPCSyncStatusType } from '@app/walletBackend/types/RPCSyncStatusType';
+
+// Native sync reports inclusive end heights as decimal strings. A rounded
+// percentage can reach 100 while mapping or reorg verification is pending.
+export function buyerSyncReady(ss: RPCSyncStatusType, tip: number): boolean {
+  const ranges = ss?.scan_ranges;
+  return ss?.sessionCaughtUp === true && Number.isSafeInteger(tip) && tip > 0 && (ss.sync_start_height ?? 0) > 0 &&
+    !!ranges?.length && ranges.every(r => r.priority === RPCSyncScanRangePriorityStatusEnum.Scanned) &&
+    ranges.reduce((max, r) => Math.max(max, Number(r.end_block)), 0) === tip;
+}
 
 // True while a scan is running and short of the chain tip. A note only becomes spendable once the scan
 // reaches the tip, so spend-dependent work gates on this. An absent or empty

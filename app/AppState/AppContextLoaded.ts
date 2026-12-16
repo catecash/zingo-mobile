@@ -22,7 +22,8 @@ import { RescanState } from '@app/walletBackend/utils/syncProgress';
 import { TransparentAddressClass } from '@app/wallet/classes';
 import { BlockExplorerEnum } from './enums/BlockExplorerEnum';
 import { MixnetView } from '@app/walletBackend/transforms/mixnetView';
-import type { Cate20DeployArgs, Cate20DexIntentArgs, Cate20DexIntentCreationResult, Cate20DexTradeArgs, Cate20DexTradeResult, Cate20SendArgs, SwapDepositArgs } from '@app/walletBackend/modules/TransactionService';
+import type { Cate20DeployArgs, Cate20DexIntentArgs, Cate20DexIntentCreationResult, Cate20DexIntentPreview, Cate20DexIntentPreviewResult, Cate20DexTradeArgs, Cate20DexTradeResult, Cate20SendArgs, SwapDepositArgs } from '@app/walletBackend/modules/TransactionService';
+import type { Cate20DexFillPreview } from '@app/walletBackend/modules/TransactionService';
 import type { Cate20DexFillSubmission, Cate20DexOpenSignedOfferRow } from '@app/services/cate20Dex';
 import type {
   SendOutcome,
@@ -138,9 +139,13 @@ export default interface AppContextLoaded {
   sendSwapDeposit: (args: SwapDepositArgs) => Promise<string[]>;
   sendCate20Transfer: (args: Cate20SendArgs) => Promise<SendOutcome<string>>;
   sendCate20Deploy: (args: Cate20DeployArgs) => Promise<SendOutcome<string>>;
-  createCate20DexIntent: (args: Cate20DexIntentArgs) => Promise<SendOutcome<Cate20DexIntentCreationResult>>;
+  previewCate20DexIntent: (args: Cate20DexIntentArgs) => Promise<SendOutcome<Cate20DexIntentPreviewResult>>;
+  createCate20DexIntent: (args: Cate20DexIntentArgs, reviewed: Cate20DexIntentPreview) =>
+    Promise<SendOutcome<Cate20DexIntentCreationResult>>;
   signCate20DexOffer: (args: Cate20DexTradeArgs) => Promise<SendOutcome<Cate20DexTradeResult<'publishedOffer', Cate20DexOpenSignedOfferRow>>>;
-  completeCate20DexFill: (args: Cate20DexTradeArgs) => Promise<SendOutcome<Cate20DexTradeResult<'fillBroadcast', Cate20DexFillSubmission>>>;
+  previewCate20DexFill: (args: Cate20DexTradeArgs) => Promise<SendOutcome<Cate20DexTradeResult<'fillPreview', Cate20DexFillPreview>>>;
+  completeCate20DexFill: (args: Cate20DexTradeArgs, reviewed: Cate20DexFillPreview) =>
+    Promise<SendOutcome<Cate20DexTradeResult<'fillBroadcast', Cate20DexFillSubmission>>>;
   resumeSwapDeposit: () => Promise<string[]>;
   setServerOption: (
     value: ServerType,

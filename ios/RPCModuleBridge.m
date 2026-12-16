@@ -321,6 +321,23 @@ RCT_EXTERN_METHOD(cate20DexBuildIntent:
                   anchorCatemoto:(NSString)anchorCatemoto
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cate20DexPreviewIntent:
+    (NSString)source
+                  ticker:(NSString)ticker
+                  amount:(NSString)amount
+                  nonce:(NSString)nonce
+                  priceCatemoto:(NSString)priceCatemoto
+                  expiryHeight:(nonnull NSNumber *)expiryHeight
+                  anchorCatemoto:(NSString)anchorCatemoto
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cate20DexIntentTxid:(NSString *)rawHex
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cate20DexValidateIntent:(NSString *)json
+                  relayTip:(nonnull NSNumber *)relayTip
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(cate20DexSignOffer:
     (NSString)source
                   readyIntentJson:(NSString)readyIntentJson

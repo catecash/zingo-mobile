@@ -1,7 +1,7 @@
 /* eslint-disable react-native/no-inline-styles */
 import React, { useContext } from 'react';
 import {
-  formatAmount,
+  formatWalletAmount,
   formatInteger,
   formatUsd,
   toAmountInput,
@@ -176,7 +176,7 @@ const ValueTransferDetail: React.FunctionComponent<
           {
             label: t('history.tx-fee'),
             value: amounts.show(
-              `${formatAmount(vt.fee ?? 0)} ${info.currencyName}`,
+              `${formatWalletAmount(vt.fee ?? 0, vt.feeAtomic)} ${info.currencyName}`,
             ),
           },
         ]
@@ -331,7 +331,7 @@ const ValueTransferDetail: React.FunctionComponent<
             }
             style={{ marginTop: 12, fontVariant: ['tabular-nums'] }}
           >
-            {amounts.show(`${sign}${formatAmount(vt.amount)}`)}
+            {amounts.show(`${sign}${formatWalletAmount(vt.amount, vt.amountAtomic)}`)}
             <Text variant="subtitle" tone="muted">
               {` ${info.currencyName}`}
             </Text>

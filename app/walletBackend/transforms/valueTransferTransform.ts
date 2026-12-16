@@ -1,3 +1,4 @@
+import { atomicString } from '@app/walletBackend/utils/catecashAtomicBalance';
 import { ValueTransferType, ValueTransferKindEnum } from '@app/AppState';
 import { RPCValueTransferType } from '@app/walletBackend/types/RPCValueTransferType';
 import { RPCValueTransfersKindEnum } from '@app/walletBackend/enums/RPCValueTransfersKindEnum';
@@ -17,9 +18,14 @@ export function transformValueTransfer(
   vt: RPCValueTransferType,
   lastServerBlockHeight: number,
   lastWalletBlockHeight: number,
+  catecash = false,
 ): ValueTransferType {
   const result: ValueTransferType = {} as ValueTransferType;
 
+  if (catecash) {
+    result.amountAtomic = atomicString(vt.value);
+    result.feeAtomic = atomicString(vt.transaction_fee);
+  }
   result.txid = vt.txid;
   result.time = vt.datetime;
   result.kind =
@@ -38,7 +44,7 @@ export function transformValueTransfer(
                 : vt.kind === RPCValueTransfersKindEnum.rejection
                   ? ValueTransferKindEnum.Rejection
                   : vt.kind;
-  result.fee = (!vt.transaction_fee ? 0 : vt.transaction_fee) / 10 ** 8;
+  result.fee = Number(vt.transaction_fee || 0) / 10 ** 8;
   result.zecPrice = !vt.zec_price ? 0 : vt.zec_price;
 
   if (
@@ -65,7 +71,7 @@ export function transformValueTransfer(
     console.log('[RPC] failed value transfer (raw):', vt);
   }
   result.address = !vt.recipient_address ? undefined : vt.recipient_address;
-  result.amount = (!vt.value ? 0 : vt.value) / 10 ** 8;
+  result.amount = Number(vt.value || 0) / 10 ** 8;
   result.memos =
     !vt.memos || vt.memos.length === 0 || !vt.memos.join('')
       ? undefined

@@ -7,6 +7,9 @@ import { NativeModules } from 'react-native';
 // Parameter names here are documentation only — the bridge uses positional
 // arguments — but they're kept close to the native side so cross-platform
 // diffs are easy to spot.
+export type Cate20DexValidation = 'valid' | 'fee_changed' | 'input_unavailable' | 'transaction_expired' |
+  'invalid_terms' | 'stale_wallet_data' | 'intent_expired';
+
 interface RPCModuleAPI {
   // Wallet lifecycle
   walletExists(): Promise<string>;
@@ -146,6 +149,10 @@ interface RPCModuleAPI {
   sendCate20Deploy(source: string, ticker: string): Promise<string>;
   cate20DexBuildIntent(source: string, ticker: string, amount: string, nonce: string,
     priceCatemoto: string, expiryHeight: number, anchorCatemoto: string): Promise<string>;
+  cate20DexPreviewIntent(source: string, ticker: string, amount: string, nonce: string,
+    priceCatemoto: string, expiryHeight: number, anchorCatemoto: string): Promise<string>;
+  cate20DexIntentTxid(rawHex: string): Promise<string>;
+  cate20DexValidateIntent(previewJson: string, relayTip: number): Promise<Cate20DexValidation>;
   cate20DexSignOffer(source: string, readyIntentJson: string): Promise<string>;
   cate20DexCompleteFill(source: string, readyIntentJson: string, signedOfferJson: string): Promise<string>;
   cate20DexCompleteFillWithFee(source: string, readyIntentJson: string, signedOfferJson: string, feeCatemoto: string): Promise<string>;
