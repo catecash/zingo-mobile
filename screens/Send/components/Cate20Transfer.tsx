@@ -11,6 +11,7 @@ import { space8, space16, space20, useTheme } from '@app/theme';
 import { cate20Accounts, cate20DexNetwork, cate20Intent, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
 import { loadSellerIntent, matchesSellerTerms, sellerHash } from '@app/services/cate20SellerStore';
 import Button from '@ui/primitives/Button';
+import Banner from '@ui/widgets/Banner';
 import Card from '@ui/widgets/Card';
 import Text from '@ui/primitives/Text';
 import TextField, { FieldAction } from '@ui/primitives/TextField';
@@ -20,25 +21,27 @@ import Cate20Sell from './Cate20Sell';
 type Pending = { source: string; nonce: string; txid: string };
 type TokenSnapshot = { accounts: Cate20Account[]; pending?: Pending; confirmed?: string };
 
-type SaleCheck = 'active' | 'uncertain' | 'clear';
+type SaleCheck = { kind: 'active'; expiryHeight: number } |
+  { kind: 'uncertain'; expiryHeight?: number } | { kind: 'clear' };
 
 async function checkSale(chain: ChainNameEnum, walletId: string, account: Cate20Account,
   ticker: string, tip: number, signal?: AbortSignal): Promise<SaleCheck> {
-  if (!cate20DexNetwork(chain)) return 'clear';
+  if (!cate20DexNetwork(chain)) return { kind: 'clear' };
   try {
     const sale = await loadSellerIntent(chain, walletId);
-    if (!sale || sale.seller !== account.address || sale.ticker !== ticker) return 'clear';
+    if (!sale || sale.seller !== account.address || sale.ticker !== ticker) return { kind: 'clear' };
     if (account.scannedHeight === account.tip && account.tip >= tip && account.tip > sale.expiryHeight)
-      return 'clear';
+      return { kind: 'clear' };
     const lookup = await cate20Intent(chain, sale.txid, signal);
     const seller = sellerHash(account.address);
     if (!seller || lookup.kind !== 'intent' || !matchesSellerTerms(sale, seller, lookup.intent))
-      return 'uncertain';
+      return { kind: 'uncertain', expiryHeight: sale.expiryHeight };
     const { status, scannedHeight, tip: relayTip } = lookup.intent;
-    if (scannedHeight !== relayTip || relayTip < Math.max(tip, account.tip)) return 'uncertain';
-    return status === 'accepted' ? 'active' : 'clear';
+    if (scannedHeight !== relayTip || relayTip < Math.max(tip, account.tip))
+      return { kind: 'uncertain', expiryHeight: sale.expiryHeight };
+    return status === 'accepted' ? { kind: 'active', expiryHeight: sale.expiryHeight } : { kind: 'clear' };
   } catch {
-    return 'uncertain';
+    return { kind: 'uncertain' };
   }
 }
 
@@ -171,10 +174,10 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
     };
   }, [selling, status, walletChainName, walletId, selectedAccount, selectedTicker, tip]));
 
-  const warning = saleCheck === 'active' || saleCheck === 'uncertain' ? saleCheck : undefined;
+  const warning = saleCheck?.kind === 'active' || saleCheck?.kind === 'uncertain' ? saleCheck : undefined;
   const canReview = !!selectedAccount && !!token && !!units && units <= available &&
     !!recipient.trim() && recipient.trim() !== selectedAccount.address && !readOnly && !busy && !blocked &&
-    saleCheck === 'clear';
+    saleCheck?.kind === 'clear';
 
   const submit = async (request: number) => {
     if (request !== generation.current || !canReview || !selectedAccount || !token || !units) return;
@@ -185,7 +188,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
       const check = await checkSale(walletChainName, walletId, selectedAccount, token.ticker, tip);
       if (request !== generation.current) return;
       setSaleCheck(check);
-      if (check !== 'clear') return;
+      if (check.kind !== 'clear') return;
       const sent = await sendCate20Transfer({
         source: selectedAccount.address, ticker: token.ticker,
         amount: String(units), nonce: selectedAccount.nextNonce,
@@ -262,14 +265,14 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
         <Text variant="bodySmall" tone="muted">
           The source address needs confirmed transparent CATE for the network fee.
         </Text>
-        {warning && <>
-          <Text variant="bodySmall" tone="warning" testID="send.cate20.sale-warning">
-            {translate(`cate20-transfer.${warning}`) as string}
-          </Text>
-          <Button variant="text" title={translate('cate20-transfer.retry') as string}
+        {warning && <Banner tone="warning" title={translate(`cate20-transfer.${warning.kind}-title`) as string}
+          testID="send.cate20.sale-warning"
+          action={<Button variant="text" size="small" title={translate('cate20-transfer.retry') as string}
             onPress={() => { checkConfirmation(); }} busy={checking} disabled={busy || checking}
-            testID="send.cate20.sale-retry" />
-        </>}
+            testID="send.cate20.sale-retry" />}>
+          {`${translate(`cate20-transfer.${warning.kind}`) as string}${warning.expiryHeight === undefined ? '' :
+            ` ${translate('cate20-transfer.expiry') as string} ${warning.expiryHeight}.`}`}
+        </Banner>}
         {blocked && <Text variant="bodySmall" tone="warning">
           Submitted transaction {pending.txid}. Check its confirmation status.
         </Text>}

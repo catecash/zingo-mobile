@@ -76,8 +76,11 @@
     "offer-open": "Teklifiniz DEX üzerinde açık."
   },
   "cate20-transfer": {
-    "active": "Etkin bir satış bu tokeni seçilen adreste kilitliyor. Transferde ağ ücreti ödersiniz ancak tokenler aktarılmaz.",
-    "uncertain": "Bir satış hâlâ etkin olabilir. Bu tokeni göndermeden önce satış durumunu kontrol edin.",
+    "active-title": "Muhasebe hayır diyor",
+    "active": "Bu satış niyeti etkin. Relay, bitiş bloğu dahil bu tokenin diğer gönderimlerini yok sayar. Zincire kayıt yine de CATE ağ ücretine mal olabilir.",
+    "uncertain-title": "Önce satışı kontrol edin",
+    "uncertain": "Kayıtlı satış hâlâ etkin olabilir. Göndermeden önce durumunu kontrol edin. Yok sayılan bir kayıt yine de CATE ağ ücretine mal olabilir.",
+    "expiry": "Bitiş bloğu",
     "retry": "Satış durumunu kontrol et"
   },
   "cate20-dex-buy": {

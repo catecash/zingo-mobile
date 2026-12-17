@@ -76,8 +76,11 @@
     "offer-open": "A sua oferta está aberta na DEX."
   },
   "cate20-transfer": {
-    "active": "Uma venda ativa bloqueia este token no endereço selecionado. Você pagaria a taxa de rede sem transferir os tokens.",
-    "uncertain": "Uma venda pode estar ativa. Verifique o status antes de enviar este token.",
+    "active-title": "A contabilidade diz não",
+    "active": "Esta intenção de venda está ativa. O relay ignora outros envios deste token até o bloco de expiração, inclusive. A inscrição ainda pode custar uma taxa de rede em CATE.",
+    "uncertain-title": "Verifique a venda primeiro",
+    "uncertain": "A venda salva pode continuar ativa. Verifique o status antes de enviar. Uma inscrição ignorada ainda pode custar uma taxa de rede em CATE.",
+    "expiry": "Bloco de expiração",
     "retry": "Verificar status da venda"
   },
   "cate20-dex-buy": {
