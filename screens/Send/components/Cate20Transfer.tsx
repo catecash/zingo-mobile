@@ -192,20 +192,28 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
     setMessage('');
     setConfirmed('');
     try {
-      const check = await checkSale(walletChainName, walletId, selectedAccount, token.ticker, tip);
+      const [fresh] = await cate20Accounts(walletChainName, [selectedAccount.address]);
+      if (request !== generation.current) return;
+      const currentToken = fresh?.tokens.find(entry => entry.ticker === token.ticker);
+      if (!fresh || !currentToken || currentToken.decimals !== token.decimals ||
+          units > BigInt(currentToken.amount)) {
+        setSaleCheck({ kind: 'uncertain' });
+        return;
+      }
+      const check = await checkSale(walletChainName, walletId, fresh, token.ticker, tip);
       if (request !== generation.current) return;
       setSaleCheck(check);
       if (check.kind !== 'clear') return;
       const sent = await sendCate20Transfer({
         source: selectedAccount.address, ticker: token.ticker,
-        amount: String(units), nonce: selectedAccount.nextNonce,
+        amount: String(units), nonce: fresh.nextNonce,
         recipient: recipient.trim(),
       });
       if (sent.kind === 'error') {
         setMessage(translate(sent.errorKey) as string);
         return;
       }
-      const held = { source: selectedAccount.address, nonce: selectedAccount.nextNonce,
+      const held = { source: selectedAccount.address, nonce: fresh.nextNonce,
         txid: sent.receipt };
       setPending(held);
       await AsyncStorage.setItem(pendingKey, JSON.stringify(held));

@@ -31,7 +31,7 @@ export function cate20DexNetwork(chain: ChainNameEnum): Cate20DexNetwork | undef
 
 export function cate20DexPlatform(chain: ChainNameEnum, platform?: string): boolean {
   const network = cate20DexNetwork(chain);
-  return network === 'devnet' || !!network && platform === 'ios';
+  return !!network && (network === 'devnet' || platform === 'ios');
 }
 
 export function cate20DexEndpoint(chain: ChainNameEnum): string {

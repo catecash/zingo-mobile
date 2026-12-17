@@ -153,3 +153,37 @@ test.each([
     expect(view.getByTestId('send.cate20.recipient')).toHaveProp('value', address);
   }
 });
+
+test('Tests that Mainnet send waits when the relay omits active-intent accounting.', async () => {
+  const chain = ChainNameEnum.catecashMainnetChainName;
+  const address = 'CaWh9Tn12TbdnMSQA6Fc14Zv4A7MkXDdBYV';
+  const owners = [new TransparentAddressClass(0, address, AddressKindEnum.t, RPCAddressScopeEnum.external)];
+  load.mockResolvedValue(undefined);
+  accounts.mockResolvedValue([{ network: 'mainnet', address, scannedHeight: 100, tip: 100,
+    nextNonce: '3', tokens: [{ ticker: 'CAT', amount: '1000', decimals: 0 }] }]);
+  const view = render(form('seller', chain, owners));
+  await enter(view);
+  expect(await view.findByTestId(warning)).toHaveTextContent(/cate20-transfer\.uncertain/);
+  expect(view.getByTestId(review)).toBeDisabled();
+  expect(lookup).not.toHaveBeenCalled();
+});
+
+test('Tests that a newly confirmed Mainnet intent stops signing after review.', async () => {
+  const chain = ChainNameEnum.catecashMainnetChainName;
+  const address = 'CaWh9Tn12TbdnMSQA6Fc14Zv4A7MkXDdBYV';
+  const owners = [new TransparentAddressClass(0, address, AddressKindEnum.t, RPCAddressScopeEnum.external)];
+  const account = { network: 'mainnet', address, scannedHeight: 100, tip: 100, nextNonce: '3',
+    tokens: [{ ticker: 'CAT', amount: '1000', decimals: 0 }], activeIntents: [] };
+  load.mockResolvedValue(undefined);
+  accounts.mockResolvedValue([account]);
+  const view = render(form('seller', chain, owners));
+  await enter(view);
+  await waitFor(() => expect(view.getByTestId(review)).toBeEnabled());
+  fireEvent.press(view.getByTestId(review));
+  accounts.mockResolvedValueOnce([{ ...account,
+    activeIntents: [{ ticker: 'CAT', txid: sale.txid, expiryHeight: 100 }] }]);
+  const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
+  await act(async () => { buttons?.[1].onPress?.(); });
+  expect(await view.findByTestId(warning)).toHaveTextContent(/cate20-transfer\.active /);
+  expect(send).not.toHaveBeenCalled();
+});
