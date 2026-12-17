@@ -113,6 +113,34 @@ test('relay status accepts only the configured Devnet chain state', async () => 
   });
 });
 
+test('Tests that Testnet relay status uses the pinned genesis.', async () => {
+  const fetcher = jest.spyOn(global, 'fetch');
+  const status = { network: 'testnet',
+    genesis: '15999c77e978a180c2f3fe2ec8478f8123e5c923f20bedaaf1b156fc38c4dda2',
+    scannedHeight: 50, tip: 50, scannedHash: hash, intentActivationHeight: 1 };
+  fetcher.mockResolvedValueOnce(reply(status));
+  expect(await cate20RelayStatus(ChainNameEnum.catecashTestnetChainName))
+    .toEqual({ kind: 'relayStatus', status: { kind: 'ready', ...status } });
+  fetcher.mockResolvedValueOnce(reply({ ...status, genesis }));
+  expect(await cate20RelayStatus(ChainNameEnum.catecashTestnetChainName))
+    .toMatchObject({ kind: 'error', code: 'invalid_intent_response' });
+});
+
+test('Tests that Testnet offers require the Testnet record tag.', async () => {
+  const fetcher = jest.spyOn(global, 'fetch');
+  const testnetIntent = { ...intent, network: 'testnet' };
+  const testnetOffer = { ...signed,
+    intent_record: [ ...signed.intent_record.slice(0, 6), 2, ...signed.intent_record.slice(7) ],
+    fill_record: [ ...signed.fill_record.slice(0, 6), 2, ...signed.fill_record.slice(7) ] };
+  const row = { ...open, intent: testnetIntent, offer: testnetOffer };
+  fetcher.mockResolvedValueOnce(reply(row));
+  expect(await cate20DexFullSignedOffer(ChainNameEnum.catecashTestnetChainName, txid))
+    .toEqual({ kind: 'signedOffer', data: row });
+  fetcher.mockResolvedValueOnce(reply({ ...row, offer: signed }));
+  expect(await cate20DexFullSignedOffer(ChainNameEnum.catecashTestnetChainName, txid))
+    .toMatchObject({ kind: 'error', code: 'invalid_response' });
+});
+
 test('DEX readiness accepts a confirmed intent and distinguishes stale relay', async () => {
   const fetcher = jest.spyOn(global, 'fetch');
   fetcher.mockResolvedValueOnce(reply(intent));

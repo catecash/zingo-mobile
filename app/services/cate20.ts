@@ -14,8 +14,16 @@ export function endpoint(chain: ChainNameEnum): { explorer: string; relay: strin
   throw new Error('Unsupported token network.');
 }
 
+export type Cate20DexNetwork = 'devnet' | 'testnet';
+
+export function cate20DexNetwork(chain: ChainNameEnum): Cate20DexNetwork | undefined {
+  if (chain === ChainNameEnum.catecashDevnetChainName) return 'devnet';
+  if (chain === ChainNameEnum.catecashTestnetChainName) return 'testnet';
+  return undefined;
+}
+
 export function cate20DexEndpoint(chain: ChainNameEnum): string {
-  if (chain !== ChainNameEnum.catecashDevnetChainName)
+  if (!cate20DexNetwork(chain))
     throw new Error('CATE-20 DEX is unavailable on this network.');
   return `${endpoint(chain).relay}/dex`;
 }
@@ -23,12 +31,12 @@ export function cate20DexEndpoint(chain: ChainNameEnum): string {
 export type Cate20RelayErrorCode = 'relay_starting' | 'relay_sync_failed';
 
 export type Cate20RelayStatus =
-  | { kind: 'ready'; network: 'devnet'; genesis: string; scannedHeight: number;
+  | { kind: 'ready'; network: Cate20DexNetwork; genesis: string; scannedHeight: number;
       tip: number; scannedHash: string; intentActivationHeight: number }
   | { kind: 'error'; error: Cate20RelayErrorCode };
 
 export type Cate20IntentBase = {
-  network: 'devnet';
+  network: Cate20DexNetwork;
   id: string;
   txid: string;
   anchorVout: 1;
@@ -92,8 +100,10 @@ const isDecimal = (value: unknown, positive: boolean, maximum: bigint): value is
   value.length <= maximum.toString().length &&
   BigInt(value) <= maximum;
 
-export function parseCate20Intent(value: unknown, txid: string): Cate20Intent | undefined {
-  if (!isRecord(value) || value.network !== 'devnet' ||
+export function parseCate20Intent(
+  value: unknown, txid: string, network: Cate20DexNetwork = 'devnet',
+): Cate20Intent | undefined {
+  if (!isRecord(value) || value.network !== network ||
       value.id !== `${txid}:1` || value.txid !== txid || value.anchorVout !== 1 ||
       !isAccount(value.seller) || typeof value.ticker !== 'string' ||
       !tickerPattern.test(value.ticker) ||
@@ -112,7 +122,7 @@ export function parseCate20Intent(value: unknown, txid: string): Cate20Intent | 
     return undefined;
 
   const base: Cate20IntentBase = {
-    network: 'devnet', id: value.id, txid: value.txid, anchorVout: 1,
+    network, id: value.id, txid: value.txid, anchorVout: 1,
     seller: value.seller, ticker: value.ticker, amount: value.amount,
     priceCatemoto: value.priceCatemoto, nonce: value.nonce,
     expiryHeight: value.expiryHeight, acceptedHeight: value.acceptedHeight,
@@ -150,7 +160,8 @@ const intentFailure = (code: Cate20IntentLookupErrorCode): Cate20IntentFailure =
 };
 
 export async function cate20Intent(chain: ChainNameEnum, txid: string, signal?: AbortSignal): Promise<Cate20IntentLookupResult> {
-  if (chain !== ChainNameEnum.catecashDevnetChainName)
+  const network = cate20DexNetwork(chain);
+  if (!network)
     return intentFailure('unsupported_network');
   if (!isHash(txid)) return intentFailure('invalid_intent_id');
   let response: Response;
@@ -175,7 +186,7 @@ export async function cate20Intent(chain: ChainNameEnum, txid: string, signal?: 
       return intentFailure(body.error);
     return intentFailure('invalid_intent_response');
   }
-  const intent = parseCate20Intent(body, txid);
+  const intent = parseCate20Intent(body, txid, network);
   return intent ? { kind: 'intent', intent } : intentFailure('invalid_intent_response');
 }
 
@@ -184,7 +195,8 @@ export type Cate20RelayStatusResult =
   | Cate20IntentFailure;
 
 export async function cate20RelayStatus(chain: ChainNameEnum): Promise<Cate20RelayStatusResult> {
-  if (chain !== ChainNameEnum.catecashDevnetChainName)
+  const network = cate20DexNetwork(chain);
+  if (!network)
     return intentFailure('unsupported_network');
   let response: Response;
   try {
@@ -204,14 +216,17 @@ export async function cate20RelayStatus(chain: ChainNameEnum): Promise<Cate20Rel
       return intentFailure(body.error);
     return intentFailure('invalid_intent_response');
   }
-  if (!isRecord(body) || body.network !== 'devnet' ||
-      body.genesis !== '6b9c4d783359202111571c123309b2c0511d1bf9036f74dee4921f04e1f0a9cf' ||
+  const genesis = network === 'devnet'
+    ? '6b9c4d783359202111571c123309b2c0511d1bf9036f74dee4921f04e1f0a9cf'
+    : '15999c77e978a180c2f3fe2ec8478f8123e5c923f20bedaaf1b156fc38c4dda2';
+  if (!isRecord(body) || body.network !== network || typeof body.genesis !== 'string' ||
+      body.genesis !== genesis ||
       !isHeight(body.scannedHeight) || !isHeight(body.tip) ||
       body.scannedHeight > body.tip || !isHash(body.scannedHash) ||
       !isHeight(body.intentActivationHeight) ||
       body.intentActivationHeight > body.scannedHeight)
     return intentFailure('invalid_intent_response');
-  return { kind: 'relayStatus', status: { kind: 'ready', network: 'devnet',
+  return { kind: 'relayStatus', status: { kind: 'ready', network,
     genesis: body.genesis, scannedHeight: body.scannedHeight, tip: body.tip,
     scannedHash: body.scannedHash, intentActivationHeight: body.intentActivationHeight } };
 }

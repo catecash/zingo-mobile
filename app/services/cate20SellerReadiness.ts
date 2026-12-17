@@ -1,5 +1,5 @@
 import { ChainNameEnum } from '@app/AppState';
-import { cate20Intent, endpoint, type Cate20Intent } from './cate20';
+import { cate20DexNetwork, cate20Intent, endpoint, type Cate20Intent } from './cate20';
 import {
   cate20DexOfferDetails, cate20DexReady, cate20DexTradeStatusRequest, cate20DexValidatedTradeStatus,
 } from './cate20Dex';
@@ -98,7 +98,7 @@ async function listedStatus(
 export async function checkSellerReadiness(
   chain: ChainNameEnum, sale: SellerIntent, walletTip: number, signal?: AbortSignal,
 ): Promise<SellerReadiness> {
-  if (chain !== ChainNameEnum.catecashDevnetChainName) return failure('wrong_network');
+  if (!cate20DexNetwork(chain)) return failure('wrong_network');
   const seller = sellerHash(sale.seller);
   if (!seller || !hash.test(sale.txid)) return failure('intent_transaction_mismatch');
   const expired = walletTip >= sale.expiryHeight;
