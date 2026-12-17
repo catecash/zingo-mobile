@@ -102,9 +102,11 @@ struct ContentView: View {
                     .minimumScaleFactor(0.55)
                     .lineLimit(1)
                     .contentTransition(.numericText())
+                    .accessibilityIdentifier("watch.balance")
                 Text(wallet.ready ? wallet.network : "Open Catecash on iPhone")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("watch.status")
                 if let updatedAt = wallet.updatedAt {
                     Text("Updated \(updatedAt, style: .relative) ago")
                         .font(.caption2)
