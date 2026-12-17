@@ -72,8 +72,6 @@ import { createAlert } from '@app/services/createAlert';
 import { sendEmail } from '@app/services/sendEmail';
 import SaveSheet from '@ui/widgets/SaveSheet';
 import Switch from '@ui/primitives/Switch';
-import { solanaEnabled, setSolanaEnabled } from '@app/walletBackend/solanaPreference';
-import { solanaReceiveAddress } from '@app/walletBackend/solanaWallet';
 import { ChevronRight } from '@ui/primitives/Icons/Chevron';
 import { useBottomActionPad } from '@app/hooks/useBottomActionPad';
 import { useScrollEdges } from '@ui/widgets/ScrollEdges';
@@ -105,9 +103,7 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
     mixnetView,
     blockExplorer: blockExplorerContext,
     walletChainName,
-    walletId,
     readOnly,
-    seedBackedUp,
     setPrivacyOption,
     setBackgroundError,
     zingolibVersion,
@@ -149,10 +145,6 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
   const [biometrics, setBiometrics] = useState<boolean>(biometricsContext);
   const [blockExplorer, setBlockExplorer] =
     useState<BlockExplorerEnum>(blockExplorerContext);
-  const [solanaOn, setSolanaOn] = useState(false);
-  const [solanaBusy, setSolanaBusy] = useState(false);
-  const [solanaReady, setSolanaReady] = useState(false);
-  const [solanaError, setSolanaError] = useState('');
   const [dexFeeMode, setDexFeeMode] = useState<'automatic' | 'custom'>('automatic');
   const [dexFeeDraft, setDexFeeDraft] = useState('');
   const [dexFeeBusy, setDexFeeBusy] = useState(false);
@@ -183,29 +175,6 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
     } finally {
       setDexFeeBusy(false);
     }
-  };
-
-  useEffect(() => {
-    if (walletChainName !== ChainNameEnum.catecashMainnetChainName || readOnly) return;
-    setSolanaReady(false);
-    solanaEnabled(walletId).then(value => {
-      setSolanaOn(value);
-      setSolanaReady(true);
-    }).catch(error => { setSolanaError(String(error)); setSolanaReady(true); });
-  }, [walletChainName, walletId, readOnly]);
-
-  const toggleSolana = async (next: boolean) => {
-    setSolanaBusy(true);
-    setSolanaError('');
-    try {
-      if (next) {
-        if (!seedBackedUp) throw new Error('Back up this wallet’s recovery phrase before enabling Solana.');
-        await solanaReceiveAddress();
-      }
-      await setSolanaEnabled(walletId, next);
-      setSolanaOn(next);
-    } catch (error) { setSolanaError(String(error)); }
-    finally { setSolanaBusy(false); }
   };
 
   const [disabled, setDisabled] = useState<boolean>(false);
@@ -726,19 +695,6 @@ const Settings: React.FunctionComponent<SettingsProps> = ({ navigation }) => {
                       testID="settings.dex-fee.save" />
                   </>}
                   {!!dexFeeError && <Text variant="bodySmall" tone="warning">{dexFeeError}</Text>}
-                </View>
-              )}
-              {walletChainName === ChainNameEnum.catecashMainnetChainName && !readOnly && (
-                <View style={rowStyle(true)}>
-                  <View style={{ flex: 1, paddingRight: space12 }}>
-                    <Text variant="bodyStrong">Solana account</Text>
-                    <Text variant="bodySmall" tone="muted">Uses this wallet’s recovery phrase for Catecoin swaps and Solana transfers. Saved immediately.</Text>
-                    {!!solanaError && <Text variant="bodySmall" tone="warning">{solanaError}</Text>}
-                  </View>
-                  <Switch testID="settings.solana" value={solanaOn}
-                    disabled={disabled || solanaBusy || !solanaReady}
-                    onValueChange={next => { toggleSolana(next); }}
-                    accessibilityLabel="Solana account" />
                 </View>
               )}
               {/* Nym is no longer a choice: every transmission travels the
