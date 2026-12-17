@@ -13,7 +13,7 @@ The Mainnet product copy and review notes are saved in App Store Connect. The co
 | Support URL | `https://catecash.com/support/` |
 | Privacy policy URL | `https://catecash.com/privacy/` |
 
-App Store Connect uses `com.catecash.wallet`. The production iOS target currently has version 1.1 and build 346; confirm the next version and build in App Store Connect before running release prep.
+App Store Connect uses `com.catecash.wallet`. The production iOS and Watch targets use version 1.4 and build 348; the latest App Store Connect build checked for this release was 347.
 
 ## Before submission
 
