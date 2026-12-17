@@ -84,11 +84,10 @@ describe('Your addresses', () => {
     );
   });
 
-  test('Tests that selecting the Solana account sends its address to Receive', async () => {
+  test('Tests that an enabled legacy Solana account stays out of the release address list', async () => {
     const view = list();
     await act(async () => {});
-    fireEvent.press(view.getByTestId('addresslist.solana-row'));
-    expect(deliver).toHaveBeenCalledWith('receive.pick', 'SolanaReceive12345678901234567890');
+    expect(view.queryByTestId('addresslist.solana-row')).toBeNull();
   });
 
   test('Tests that the pin of another row moves the pin there when it is tapped', async () => {
