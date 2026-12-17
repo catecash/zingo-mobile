@@ -109,6 +109,24 @@ beforeEach(() => {
   buyerStatus.mockReset().mockResolvedValue({ kind: 'broadcast', confirmations: 0 });
 });
 
+it('Tests that a Testnet wallet loads offers and seller balances.', async () => {
+  const address = 'EMHKsQKxJbucJ4NBdJ9xZ9ZdDayLWutX19e';
+  const testnet = { ...context, walletId: 'testnet-wallet',
+    walletChainName: ChainNameEnum.catecashTestnetChainName,
+    addresses: [{ address, addressKind: AddressKindEnum.t }] as never };
+  (cate20Accounts as jest.Mock).mockResolvedValue([{ ...account, network: 'testnet', address }]);
+  const buy = render(<ContextAppLoadedProvider value={testnet}><Cate20Buy /></ContextAppLoadedProvider>);
+  await waitFor(() => expect(summaries).toHaveBeenCalledWith(ChainNameEnum.catecashTestnetChainName));
+  await waitFor(() => expect(buy.getByTestId(`cate20.dex.buy.offer.${id}`)).toBeTruthy());
+  buy.unmount();
+  const sell = render(<ContextAppLoadedProvider value={testnet}>
+    <Cate20Sell initialTicker="IOSDVQ" onClose={jest.fn()} />
+  </ContextAppLoadedProvider>);
+  await waitFor(() => expect(cate20Accounts).toHaveBeenCalledWith(
+    ChainNameEnum.catecashTestnetChainName, [address]));
+  await waitFor(() => expect(sell.getByTestId('cate20.dex.sell.amount')).toBeTruthy());
+});
+
 it('waits for relay acceptance before listing and shows the open offer', async () => {
   let accept: ((value: unknown) => void) | undefined;
   check.mockReturnValueOnce(new Promise(resolve => { accept = resolve; }));

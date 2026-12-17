@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AddressKindEnum, ChainNameEnum, GlobalConst } from '@app/AppState';
@@ -8,7 +8,7 @@ import { openScanner } from '@app/navigation/navigate';
 import { useResult } from '@app/navigation/results';
 import { parseZcashURI } from '@app/uris';
 import { space8, space16, space20, useTheme } from '@app/theme';
-import { cate20Accounts, cate20Intent, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
+import { cate20Accounts, cate20DexNetwork, cate20Intent, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
 import { loadSellerIntent, matchesSellerTerms, sellerHash } from '@app/services/cate20SellerStore';
 import Button from '@ui/primitives/Button';
 import Card from '@ui/widgets/Card';
@@ -24,7 +24,7 @@ type SaleCheck = 'active' | 'uncertain' | 'clear';
 
 async function checkSale(chain: ChainNameEnum, walletId: string, account: Cate20Account,
   ticker: string, tip: number, signal?: AbortSignal): Promise<SaleCheck> {
-  if (chain !== ChainNameEnum.catecashDevnetChainName) return 'clear';
+  if (!cate20DexNetwork(chain)) return 'clear';
   try {
     const sale = await loadSellerIntent(chain, walletId);
     if (!sale || sale.seller !== account.address || sale.ticker !== ticker) return 'clear';
@@ -44,6 +44,9 @@ async function checkSale(chain: ChainNameEnum, walletId: string, account: Cate20
 
 export default function Cate20Transfer({ initialTicker }: { initialTicker?: string }) {
   const { addresses, info, readOnly, sendCate20Transfer, server, translate, walletId, walletChainName } = useContext(ContextAppLoaded);
+  const testnet = walletChainName === ChainNameEnum.catecashTestnetChainName;
+  const networkLabel = testnet ? 'Testnet' : 'Devnet';
+  const recipientPrefix = testnet ? 'E' : 'yP';
   const { colors } = useTheme();
   const owners = useMemo(() => addresses?.filter(address => address.addressKind === AddressKindEnum.t)
     .map(address => address.address) ?? [], [addresses]);
@@ -67,22 +70,22 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
   useResult('cate20.address', code => {
     const scanned = code.trim();
     if (!scanned.toLowerCase().startsWith(GlobalConst.zcash)) {
-      if (scanned.startsWith('yP')) {
+      if (scanned.startsWith(recipientPrefix)) {
         setRecipient(scanned);
         setMessage('');
       } else {
-        setMessage('Scan a Catecash Devnet transparent address.');
+        setMessage(`Scan a Catecash ${networkLabel} transparent address.`);
       }
       return;
     }
     parseZcashURI(scanned, server)
       .then(parsed => {
         const address = parsed.kind === 'paymentTarget' ? parsed.target.address : undefined;
-        if (address?.startsWith('yP')) {
+        if (address?.startsWith(recipientPrefix)) {
           setRecipient(address);
           setMessage('');
         } else {
-          setMessage('Scan a Catecash Devnet transparent address.');
+          setMessage(`Scan a Catecash ${networkLabel} transparent address.`);
         }
       })
       .catch(cause => setMessage(String(cause)));
@@ -220,10 +223,10 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
 
   return (
     <View style={styles.form}>
-      {status === 'loading' && <Text variant="bodySmall">Loading Devnet tokens…</Text>}
+      {status === 'loading' && <Text variant="bodySmall">Loading {networkLabel} tokens…</Text>}
       {status === 'error' && <Text variant="bodySmall" tone="warning">Token balances are unavailable.</Text>}
       {status === 'ready' && tickers.length === 0 &&
-        <Text variant="bodySmall">This wallet has no Devnet tokens.</Text>}
+        <Text variant="bodySmall">This wallet has no {networkLabel} tokens.</Text>}
       {status === 'ready' && tickers.length > 0 && <>
         <View style={styles.choices}>
           <Text variant="bodySmall" tone="muted">Token</Text>
@@ -243,7 +246,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
             </Text>}
           </Card>;
         })}
-        <TextField label="To" placeholder="Catecash Devnet transparent address"
+        <TextField label="To" placeholder={`Catecash ${networkLabel} transparent address`}
           value={recipient} onChangeText={setRecipient} mono autoCapitalize="none"
           autoCorrect={false} testID="send.cate20.recipient"
           trailing={<FieldAction testID="send.cate20.scan" icon={ScanIcon}
@@ -280,7 +283,8 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
         <View style={styles.action}>
           <Button variant="primary" title={`Review ${selectedTicker.toUpperCase()} send`}
             onPress={confirm} disabled={!canReview} busy={busy} testID="send.cate20.review" />
-          {walletChainName === ChainNameEnum.catecashDevnetChainName &&
+          {(walletChainName === ChainNameEnum.catecashDevnetChainName ||
+            walletChainName === ChainNameEnum.catecashTestnetChainName && Platform.OS === 'ios') &&
             <Button variant="secondary" title={translate('cate20-dex-sell.open') as string}
               onPress={() => setSelling(true)} disabled={readOnly || busy}
               testID="cate20.dex.sell.open" />}

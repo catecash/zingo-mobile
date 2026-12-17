@@ -51,8 +51,8 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-const form = (walletId = 'seller', walletChainName = devnet) =>
-  <ContextAppLoadedProvider value={{ ...defaultAppContextLoaded, addresses, walletId, walletChainName,
+const form = (walletId = 'seller', walletChainName = devnet, owners = addresses) =>
+  <ContextAppLoadedProvider value={{ ...defaultAppContextLoaded, addresses: owners, walletId, walletChainName,
     info: { ...defaultAppContextLoaded.info, latestBlock: 100 }, translate: (key: string) => key,
     sendCate20Transfer: send }}>
     <Cate20Transfer initialTicker="CAT" />
@@ -121,10 +121,19 @@ test('Tests that a sale created during the confirmation dialog stops signing.', 
   expect(send).not.toHaveBeenCalled();
 });
 
-test('Tests that the transfer form skips Devnet sales on Testnet.', async () => {
-  const view = render(form('seller', ChainNameEnum.catecashTestnetChainName));
+test('Tests that a Testnet sale locks the seller token on Testnet.', async () => {
+  const chain = ChainNameEnum.catecashTestnetChainName;
+  const address = 'EMHKsQKxJbucJ4NBdJ9xZ9ZdDayLWutX19e';
+  const owners = [new TransparentAddressClass(0, address, AddressKindEnum.t, RPCAddressScopeEnum.external)];
+  load.mockResolvedValue({ ...sale, seller: address });
+  lookup.mockResolvedValue({ kind: 'intent', intent: { ...accepted, network: 'testnet',
+    seller: '42'.repeat(20) } });
+  accounts.mockResolvedValue([{ network: 'testnet', address, scannedHeight: 100, tip: 100, nextNonce: '3',
+    tokens: [{ ticker: 'CAT', amount: '1000', decimals: 0 }] }]);
+  const view = render(form('seller', chain, owners));
   await enter(view);
-  await waitFor(() => expect(view.getByTestId(review)).toBeEnabled());
-  expect(load).not.toHaveBeenCalled();
-  expect(lookup).not.toHaveBeenCalled();
+  expect(await view.findByTestId(warning)).toHaveTextContent('cate20-transfer.active');
+  expect(view.getByTestId(review)).toBeDisabled();
+  expect(load).toHaveBeenCalledWith(chain, 'seller');
+  expect(lookup).toHaveBeenCalledWith(chain, sale.txid, expect.anything());
 });

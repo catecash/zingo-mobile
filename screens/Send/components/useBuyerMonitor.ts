@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { ChainNameEnum } from '@app/AppState';
+import { cate20DexNetwork } from '@app/services/cate20';
 import { checkBuyerStatus, type BuyerStatus } from '@app/services/cate20BuyerStatus';
 import { clearBuyerFill, loadBuyerFill, type BuyerFill } from '@app/services/cate20BuyerStore';
 
@@ -9,7 +10,7 @@ const POLL_MS = 10_000;
 
 export function useBuyerMonitor(walletId: string, chain: ChainNameEnum, tip: number) {
   const scope = JSON.stringify([chain, walletId]);
-  const enabled = !!walletId && chain === ChainNameEnum.catecashDevnetChainName;
+  const enabled = !!walletId && !!cate20DexNetwork(chain);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [status, setStatus] = useState<BuyerStatus>();
   const [reloadId, setReloadId] = useState(0);

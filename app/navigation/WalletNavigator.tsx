@@ -1,5 +1,5 @@
 import React, { useContext, useEffect } from 'react';
-import { Easing } from 'react-native';
+import { Easing, Platform } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   BottomTabBarProps,
@@ -149,7 +149,8 @@ function HomeTabs() {
       {!readOnly && server.kind === 'remote' && (
         <Tab.Screen name={Route.Send} component={Send} />
       )}
-      {catecashDevnet && !readOnly && server.kind === 'remote' && (
+      {(catecashDevnet || walletChainName === ChainNameEnum.catecashTestnetChainName && Platform.OS === 'ios') &&
+        !readOnly && server.kind === 'remote' && (
         <Tab.Screen name={Route.Cate20Dex} component={Cate20Buy} />
       )}
       <Tab.Screen name={Route.Receive} component={Receive} />

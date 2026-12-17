@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { AddressKindEnum, ChainNameEnum } from '@app/AppState';
 import { ContextAppLoaded } from '@app/context';
 import { CATE20_DEX_DEFAULT_ANCHOR_CATEMOTO } from '@app/services/cate20Dex';
-import { cate20Accounts, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
+import { cate20Accounts, cate20DexNetwork, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
 import type { Cate20DexIntentPreview } from '@app/walletBackend';
 import { formatAtomicAmount, formatExactAmount } from '@app/utils/formatAmount';
 import { space8, space16 } from '@app/theme';
@@ -126,7 +126,7 @@ export default function Cate20Sell({ initialTicker, onClose }: {
   useEffect(() => {
     let active = true;
     setSnapshot(undefined);
-    if (walletChainName === ChainNameEnum.catecashDevnetChainName) {
+    if (cate20DexNetwork(walletChainName)) {
       cate20Accounts(walletChainName, ownersKey ? ownersKey.split('\n') : []).then(accounts => {
         if (active) setSnapshot({ walletId, chain: walletChainName, owners: ownersKey,
           state: 'ready', accounts });
@@ -189,7 +189,7 @@ export default function Cate20Sell({ initialTicker, onClose }: {
   const units = token ? parseTokenAmount(amount.trim(), token.decimals) : undefined;
   const { tip, expiryHeight, expiryValid, relayStale } = sellerHeight(accounts, info.latestBlock ?? 0, expiry);
   const amountValid = !!units && !!token && units <= BigInt(token.amount);
-  const valid = walletChainName === ChainNameEnum.catecashDevnetChainName &&
+  const valid = !!cate20DexNetwork(walletChainName) &&
     !!selected && !!token && (!!preview || (!relayStale && !needsRefresh)) &&
     amountValid && catemoto(price.trim()) &&
     catemoto(anchor.trim()) && BigInt(anchor.trim()) >= MIN_ANCHOR_CATEMOTO &&
