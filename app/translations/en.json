@@ -76,8 +76,11 @@
     "offer-open": "Your signed offer is open on the DEX."
   },
   "cate20-transfer": {
-    "active": "An active sale locks this token at the selected address. A transfer would pay a network fee without moving the tokens.",
-    "uncertain": "A sale may still be active. Check its status before sending this token.",
+    "active-title": "Accounting says no",
+    "active": "This sale intent is active. The relay ignores other sends of this token through the expiry block. An inscription may still cost a CATE network fee.",
+    "uncertain-title": "Check the sale first",
+    "uncertain": "The saved sale may still be active. Check its status before sending. An ignored inscription can still cost a CATE network fee.",
+    "expiry": "Expiry block",
     "retry": "Check sale status"
   },
   "cate20-dex-buy": {

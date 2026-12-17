@@ -63,10 +63,12 @@ async function enter(view: ReturnType<typeof render>) {
   fireEvent.changeText(view.getByTestId('send.cate20.amount'), '1');
 }
 
-test('Tests that an accepted sale blocks a smaller transfer through the expiry block.', async () => {
+test('Tests that an accepted sale warns before a smaller transfer through the expiry block.', async () => {
   const view = render(form());
   await enter(view);
-  expect(await view.findByTestId(warning)).toHaveTextContent('cate20-transfer.active');
+  expect(await view.findByTestId(warning)).toHaveTextContent(/cate20-transfer\.active /);
+  expect(view.getByTestId(warning)).toHaveTextContent(/cate20-transfer\.active-title/);
+  expect(view.getByTestId(warning)).toHaveTextContent(/cate20-transfer\.expiry 100/);
   expect(view.getByTestId(review)).toBeDisabled();
   fireEvent.press(view.getByTestId(review));
   expect(Alert.alert).not.toHaveBeenCalled();
@@ -100,7 +102,7 @@ test('Tests that an unavailable relay leaves a saved sale blocked until the wall
   lookup.mockRejectedValueOnce(new Error('offline'));
   const view = render(form());
   await enter(view);
-  expect(await view.findByTestId(warning)).toHaveTextContent('cate20-transfer.uncertain');
+  expect(await view.findByTestId(warning)).toHaveTextContent(/cate20-transfer\.uncertain/);
   expect(view.getByTestId(review)).toBeDisabled();
   load.mockResolvedValue(undefined);
   view.rerender(form('another-wallet'));
@@ -117,11 +119,11 @@ test('Tests that a sale created during the confirmation dialog stops signing.', 
   fireEvent.press(view.getByTestId(review));
   const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
   await act(async () => { buttons?.[1].onPress?.(); });
-  expect(await view.findByTestId(warning)).toHaveTextContent('cate20-transfer.active');
+  expect(await view.findByTestId(warning)).toHaveTextContent(/cate20-transfer\.active /);
   expect(send).not.toHaveBeenCalled();
 });
 
-test('Tests that a Testnet sale locks the seller token on Testnet.', async () => {
+test('Tests that an active Testnet sale warns before sending the same token.', async () => {
   const chain = ChainNameEnum.catecashTestnetChainName;
   const address = 'EMHKsQKxJbucJ4NBdJ9xZ9ZdDayLWutX19e';
   const owners = [new TransparentAddressClass(0, address, AddressKindEnum.t, RPCAddressScopeEnum.external)];
@@ -132,7 +134,7 @@ test('Tests that a Testnet sale locks the seller token on Testnet.', async () =>
     tokens: [{ ticker: 'CAT', amount: '1000', decimals: 0 }] }]);
   const view = render(form('seller', chain, owners));
   await enter(view);
-  expect(await view.findByTestId(warning)).toHaveTextContent('cate20-transfer.active');
+  expect(await view.findByTestId(warning)).toHaveTextContent(/cate20-transfer\.active /);
   expect(view.getByTestId(review)).toBeDisabled();
   expect(load).toHaveBeenCalledWith(chain, 'seller');
   expect(lookup).toHaveBeenCalledWith(chain, sale.txid, expect.anything());
