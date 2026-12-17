@@ -104,18 +104,14 @@ import SearchField from '@ui/widgets/SearchField';
 import ListRow from '@ui/primitives/ListRow';
 import { ChainLogo } from '@ui/widgets/ChainSelect';
 import { formatAtomicAmount } from '@app/utils/formatAmount';
-import SolanaHomeBalances from '@screens/CateTrade/SolanaHomeBalances';
-import Cate20Balances from '@screens/History/components/Cate20Balances';
 import { cate20DexPlatform } from '@app/services/cate20';
+import Cate20Balances from '@screens/History/components/Cate20Balances';
 import { TAB_BAR_CLEARANCE } from '@app/navigation/CustomTabBar';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { sendReport } from './sendReport';
 import { readSendDiagnosticSnapshot } from '@app/walletBackend/utils/sendDiagnosticSnapshot';
 
 type SendProps = HomeTabScreenProps<'Send'>;
-const SolanaTransfer = React.lazy(
-  () => import('@screens/CateTrade/SolanaTransfer'),
-);
 const Cate20Transfer = React.lazy(
   () => import('./components/Cate20Transfer'),
 );
@@ -163,17 +159,16 @@ const Send: React.FunctionComponent<SendProps> = ({ route, navigation: tabNaviga
     walletChainName === ChainNameEnum.catecashDevnetChainName ||
     walletChainName === ChainNameEnum.catecashTestnetChainName ||
     walletChainName === ChainNameEnum.catecashMainnetChainName;
-  const mainnetCatecash =
-    walletChainName === ChainNameEnum.catecashMainnetChainName;
-  const devnetCatecash =
-    walletChainName === ChainNameEnum.catecashDevnetChainName;
   const tokenNetwork = cate20DexPlatform(walletChainName, Platform.OS);
-  const chooseAsset = mainnetCatecash || tokenNetwork;
+  const chooseAsset = tokenNetwork;
   const [sendAsset, setSendAsset] = useState<
     'CATE' | 'SOL' | 'Catecoin' | 'Tokens' | undefined
   >();
   const [assetSearch, setAssetSearch] = useState('');
-  useEffect(() => setSendAsset(route.params?.asset), [walletChainName, route.params?.asset]);
+  useEffect(() => setSendAsset(
+    route.params?.asset === 'SOL' || route.params?.asset === 'Catecoin'
+      ? undefined : route.params?.asset,
+  ), [walletChainName, route.params?.asset]);
   useEffect(() => tabNavigation.addListener('tabPress', () => {
     setSendAsset(undefined);
     setAssetSearch('');
@@ -1117,7 +1112,7 @@ const Send: React.FunctionComponent<SendProps> = ({ route, navigation: tabNaviga
                     <SearchField value={assetSearch} onChangeText={setAssetSearch}
                       placeholder={translate('swap.assets-search') as string} testID="send.asset-search"
                       clearLabel={translate('clear') as string} />
-                    {`CATE Catecash ${mainnetCatecash ? 'Mainnet' : 'Devnet'}`.toLowerCase().includes(assetSearch.trim().toLowerCase()) && (
+                    {`CATE Catecash ${translate(`settings.value-chainname-${walletChainName}`) as string}`.toLowerCase().includes(assetSearch.trim().toLowerCase()) && (
                       <Card flush>
                         <ListRow title="CATE"
                           subtitle={`Catecash ${translate(`settings.value-chainname-${walletChainName}`) as string}`}
@@ -1127,9 +1122,7 @@ const Send: React.FunctionComponent<SendProps> = ({ route, navigation: tabNaviga
                       </Card>
                     )}
                     <View style={{ marginHorizontal: -space20 }}>
-                      {mainnetCatecash && <SolanaHomeBalances filter={assetSearch}
-                        onSelect={asset => { setSendAsset(asset); setAssetSearch(''); }} />}
-                      {devnetCatecash && <Cate20Balances filter={assetSearch}
+                      {tokenNetwork && <Cate20Balances filter={assetSearch}
                         onSelect={ticker => { tabNavigation.setParams({ asset: 'Tokens', ticker }); setSendAsset('Tokens'); setAssetSearch(''); }} />}
                     </View>
                     {tokenNetwork && 'TOKENS CATE-20 CREATE'.toLowerCase().includes(assetSearch.trim().toLowerCase()) &&
@@ -1138,16 +1131,6 @@ const Send: React.FunctionComponent<SendProps> = ({ route, navigation: tabNaviga
                         onPress={() => { setSendAsset('Tokens'); setAssetSearch(''); }}
                         testID="send.asset.Tokens" /></Card>}
                   </View>
-                ) : mainnetCatecash && (sendAsset === 'SOL' || sendAsset === 'Catecoin') ? (
-                  <React.Suspense
-                    fallback={
-                      <Text variant="bodySmall" tone="muted">
-                        Loading Solana account…
-                      </Text>
-                    }
-                  >
-                    <SolanaTransfer asset={sendAsset} />
-                  </React.Suspense>
                 ) : tokenNetwork && sendAsset === 'Tokens' ? (
                   <React.Suspense fallback={<Text variant="bodySmall" tone="muted">Loading tokens…</Text>}>
                     <Cate20Transfer initialTicker={route.params?.ticker} />

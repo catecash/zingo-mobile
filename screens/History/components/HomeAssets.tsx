@@ -1,5 +1,6 @@
 import React, { useContext } from 'react';
 import {
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -8,6 +9,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { ChainNameEnum, Route } from '@app/AppState';
 import { ContextAppLoaded, useSwapService } from '@app/context';
+import { cate20DexPlatform } from '@app/services/cate20';
 import { HomeTabNavigation } from '@app/types';
 import { iconSize, space8, space16, space20, useTheme } from '@app/theme';
 import { formatAtomicAmount } from '@app/utils/formatAmount';
@@ -21,7 +23,6 @@ import {
   SendTabIcon,
   SwapTabIcon,
 } from '@ui/primitives/Icons/TabIcons';
-import SolanaHomeBalances from '@screens/CateTrade/SolanaHomeBalances';
 import Cate20Balances from './Cate20Balances';
 
 export default function HomeAssets() {
@@ -40,14 +41,13 @@ export default function HomeAssets() {
   const swapService = useSwapService();
   const mainnetCatecash =
     walletChainName === ChainNameEnum.catecashMainnetChainName;
-  const devnetCatecash =
-    walletChainName === ChainNameEnum.catecashDevnetChainName;
   const catecash =
     mainnetCatecash ||
-    devnetCatecash ||
+    walletChainName === ChainNameEnum.catecashDevnetChainName ||
     walletChainName === ChainNameEnum.catecashTestnetChainName;
   const canSpend = !readOnly && server.kind === 'remote';
-  const canSwap = canSpend && (mainnetCatecash || !!swapService);
+  const canSwap = canSpend &&
+    (cate20DexPlatform(walletChainName, Platform.OS) || (!mainnetCatecash && !!swapService));
   const zec = totalBalance
     ? totalBalance.totalIronwoodBalance +
       totalBalance.totalOrchardBalance +
@@ -91,7 +91,9 @@ export default function HomeAssets() {
         {canSwap && (
           <View style={styles.action}>
             <Card
-              onPress={() => navigation.navigate(Route.Swap)}
+              onPress={() => navigation.navigate(
+                cate20DexPlatform(walletChainName, Platform.OS) ? Route.Cate20Dex : Route.Swap,
+              )}
               testID="home.swap"
             >
               <View style={styles.actionContent}>
@@ -160,16 +162,7 @@ export default function HomeAssets() {
             />
           </Card>
         </View>
-        {mainnetCatecash && (
-          <SolanaHomeBalances
-            onSelect={
-              canSpend
-                ? asset => navigation.navigate(Route.Send, { asset })
-                : undefined
-            }
-          />
-        )}
-        {devnetCatecash && (
+        {cate20DexPlatform(walletChainName, Platform.OS) && (
           <Cate20Balances
             onSelect={
               canSpend
