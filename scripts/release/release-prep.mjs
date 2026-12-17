@@ -64,20 +64,29 @@ function patch(filePath, transform) {
   return true;
 }
 
-// In pbxproj, each XCBuildConfiguration block is alphabetically sorted, so
-// ASSETCATALOG_COMPILER_APPICON_NAME sits well above MARKETING_VERSION and
-// CURRENT_PROJECT_VERSION within the same config. We anchor on it to scope
-// the replacement to either prod (AppIcon) or beta ("AppIcon-Beta").
-function patchPbxprojForChannel(src, appIconAnchor, version, build) {
-  return src
-    .replace(
-      new RegExp(`(ASSETCATALOG_COMPILER_APPICON_NAME = ${appIconAnchor};[\\s\\S]*?)MARKETING_VERSION = [^;]+;`, 'g'),
-      `$1MARKETING_VERSION = ${version};`,
-    )
-    .replace(
-      new RegExp(`(ASSETCATALOG_COMPILER_APPICON_NAME = ${appIconAnchor};[\\s\\S]*?)CURRENT_PROJECT_VERSION = \\d+;`, 'g'),
-      `$1CURRENT_PROJECT_VERSION = ${build};`,
-    );
+// The prod and beta app configurations share AppIcon-Catecash. Scope changes
+// by configuration name, then require the app icon to exclude project configs.
+function patchPbxprojForChannel(src, channel, version, build) {
+  let matched = 0;
+  const next = src.replace(
+    /(\t\t[0-9A-F]{24} \/\* (Debug|Release)(-Beta)? \*\/ = \{[\s\S]*?\n\t\t\};)/g,
+    (block, _whole, _configuration, betaSuffix) => {
+      if ((betaSuffix === '-Beta') !== (channel === 'beta') ||
+          !block.includes('ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Catecash";')) {
+        return block;
+      }
+      if (!/MARKETING_VERSION = [^;]+;/.test(block) ||
+          !/CURRENT_PROJECT_VERSION = \d+;/.test(block)) {
+        die(`missing iOS version/build setting in ${channel} app configuration`);
+      }
+      matched++;
+      return block
+        .replace(/MARKETING_VERSION = [^;]+;/, `MARKETING_VERSION = ${version};`)
+        .replace(/CURRENT_PROJECT_VERSION = \d+;/, `CURRENT_PROJECT_VERSION = ${build};`);
+    },
+  );
+  if (matched !== 2) die(`expected 2 ${channel} iOS app configurations, found ${matched}`);
+  return next;
 }
 
 console.log(`release-prep: channel=${channel} version=${version} build=${build}`);
@@ -89,8 +98,8 @@ if (channel === 'prod') {
     return JSON.stringify(pkg, null, 2) + '\n';
   });
 
-  // iOS prod = target Zingo configs with "AppIcon-Prod".
-  patch(PBXPROJ, src => patchPbxprojForChannel(src, '"AppIcon-Prod"', version, build));
+  // iOS prod = target Zingo Debug + Release configs.
+  patch(PBXPROJ, src => patchPbxprojForChannel(src, 'prod', version, build));
 
   // Android prod = defaultConfig.
   patch(GRADLE, src =>
@@ -101,8 +110,8 @@ if (channel === 'prod') {
 }
 
 if (channel === 'beta') {
-  // iOS beta = target Zingo configs with "AppIcon-Beta".
-  patch(PBXPROJ, src => patchPbxprojForChannel(src, '"AppIcon-Beta"', version, build));
+  // iOS beta = target Zingo Debug-Beta + Release-Beta configs.
+  patch(PBXPROJ, src => patchPbxprojForChannel(src, 'beta', version, build));
 
   // Android beta = productFlavors.beta, which overrides both versionCode and
   // versionName from defaultConfig so beta can ship a distinct semver from prod.
