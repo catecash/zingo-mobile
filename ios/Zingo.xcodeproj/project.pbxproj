@@ -39,6 +39,8 @@
 		E3B3E80957D603CCE394CAF9 /* NymTransportModuleBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = DD87BEDB3F10BB201D3845B8 /* NymTransportModuleBridge.m */; };
 		F2BBD0386AE916EE94551101 /* NymTransportModuleBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = DD87BEDB3F10BB201D3845B8 /* NymTransportModuleBridge.m */; };
 		FBBD6650421A473A90DAF827 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DB06295A2A14F70A7A5B566 /* SceneDelegate.swift */; };
+		C4A7E0000000000000000001 /* CatecashWatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A7E0000000000000000003 /* CatecashWatchBridge.swift */; };
+		C4A7E0000000000000000002 /* CatecashWatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A7E0000000000000000003 /* CatecashWatchBridge.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -88,6 +90,7 @@
 		F0A6912D48B65F0E8D6E7619 /* NymTransportModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NymTransportModule.swift; sourceTree = "<group>"; };
 		F2A2758701DF7B0BD33CA9F0 /* Pods-Zingo.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Zingo.debug.xcconfig"; path = "Target Support Files/Pods-Zingo/Pods-Zingo.debug.xcconfig"; sourceTree = "<group>"; };
 		FB533652A711DBB0ED4E4306 /* Pods-Zingo.release-beta.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Zingo.release-beta.xcconfig"; path = "Target Support Files/Pods-Zingo/Pods-Zingo.release-beta.xcconfig"; sourceTree = "<group>"; };
+		C4A7E0000000000000000003 /* CatecashWatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatecashWatchBridge.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -138,6 +141,7 @@
 			children = (
 				1F70326429905E6A001D70A2 /* Zingo.entitlements */,
 				1F5569262BBCB4D900F2CD6C /* RPCModule.swift */,
+				C4A7E0000000000000000003 /* CatecashWatchBridge.swift */,
 				1F5569282BBCB98100F2CD6C /* RPCModuleBridge.m */,
 				D07A0007DA1CE0DE00000001 /* DeviceAuth.swift */,
 				D07A0007DA1CE0DE00000002 /* DeviceAuthBridge.m */,
@@ -528,6 +532,7 @@
 				D07A0007DA1CE0DE000000A5 /* PrivacyGuard.swift in Sources */,
 				D07A0007DA1CE0DE000000A6 /* PrivacyGuardBridge.m in Sources */,
 				1FA935B02BE4506300117DF5 /* RPCModule.swift in Sources */,
+				C4A7E0000000000000000002 /* CatecashWatchBridge.swift in Sources */,
 				1FC1E2172BE443270064963B /* ZingoTest.swift in Sources */,
 				39916E0E0696D2BA46897D37 /* NymTransportModule.swift in Sources */,
 				F2BBD0386AE916EE94551101 /* NymTransportModuleBridge.m in Sources */,
@@ -542,6 +547,7 @@
 				1F5CEBBB2BBF025700E2551A /* AppDelegate.swift in Sources */,
 				FBBD6650421A473A90DAF827 /* SceneDelegate.swift in Sources */,
 				1F5569272BBCB4D900F2CD6C /* RPCModule.swift in Sources */,
+				C4A7E0000000000000000001 /* CatecashWatchBridge.swift in Sources */,
 				1F5569292BBCB98100F2CD6C /* RPCModuleBridge.m in Sources */,
 				D07A0007DA1CE0DE00000003 /* DeviceAuth.swift in Sources */,
 				D07A0007DA1CE0DE00000004 /* DeviceAuthBridge.m in Sources */,

@@ -12,6 +12,7 @@ import Network
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
 import ZingoBindings
+import WatchConnectivity
 
 /// What `syncCaughtUp` answers: read from the engine's published status, so
 /// a stale wallet never reads as caught up before the engine publishes.
@@ -83,6 +84,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    CatecashWatchBridge.shared.start()
     let delegate = ReactNativeDelegate()
     let factory = RCTReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()
