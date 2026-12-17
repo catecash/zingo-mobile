@@ -1,13 +1,13 @@
 import React, { useCallback, useContext, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { AddressKindEnum, ChainNameEnum } from '@app/AppState';
+import { AddressKindEnum } from '@app/AppState';
 import { ContextAppLoaded } from '@app/context';
 import { space8, space20 } from '@app/theme';
 import Text from '@ui/primitives/Text';
 import ListRow from '@ui/primitives/ListRow';
 import Card from '@ui/widgets/Card';
-import { cate20Balances, formatTokenAmount } from '@app/services/cate20';
+import { cate20Balances, cate20DexPlatform, formatTokenAmount } from '@app/services/cate20';
 
 type Token = { ticker: string; amount: string; decimals: number };
 type ViewState =
@@ -36,7 +36,7 @@ export default function Cate20Balances({
   useFocusEffect(
     useCallback(() => {
       if (
-        server.chainName !== ChainNameEnum.catecashDevnetChainName ||
+        !cate20DexPlatform(server.chainName, Platform.OS) ||
         owners.length === 0
       )
         return;
@@ -55,7 +55,7 @@ export default function Cate20Balances({
     }, [server.chainName, owners]),
   );
 
-  if (server.chainName !== ChainNameEnum.catecashDevnetChainName) return null;
+  if (!cate20DexPlatform(server.chainName, Platform.OS)) return null;
   return (
     <View>
       {owners.length === 0 ? (
@@ -79,7 +79,7 @@ export default function Cate20Balances({
       ) : (
         state.tokens
           .filter(token =>
-            `${token.ticker} Catecash Devnet`
+            `${token.ticker} Catecash ${translate(`settings.value-chainname-${server.chainName}`) as string}`
               .toLowerCase()
               .includes(filter.trim().toLowerCase()),
           )
@@ -88,7 +88,7 @@ export default function Cate20Balances({
               <Card flush>
                 <ListRow
                   title={token.ticker.toUpperCase()}
-                  subtitle={`Catecash ${translate('settings.value-chainname-catecash-devnet') as string}`}
+                  subtitle={`Catecash ${translate(`settings.value-chainname-${server.chainName}`) as string}`}
                   onPress={onSelect ? () => onSelect(token.ticker) : undefined}
                   trailing={
                     <Text variant="bodyStrong">

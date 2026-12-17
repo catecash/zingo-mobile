@@ -23,8 +23,6 @@ import Send from '@screens/Send';
 import Cate20Buy from '@screens/Cate20Dex/Cate20Buy';
 import Receive from '@screens/Receive';
 import Swap from '@screens/Swap';
-import CateTrade from '@screens/CateTrade/CateTrade';
-import CateSavedSwaps from '@screens/CateTrade/CateSavedSwaps';
 import CateSwapDetail from '@screens/CateTrade/CateSwapDetail';
 import Settings from '@screens/Settings';
 import {
@@ -154,11 +152,8 @@ function HomeTabs() {
         <Tab.Screen name={Route.Cate20Dex} component={Cate20Buy} />
       )}
       <Tab.Screen name={Route.Receive} component={Receive} />
-      {!readOnly && server.kind === 'remote' && (catecash || !!swapService) && (
-        <Tab.Screen name={Route.Swap} component={catecash ? CateTrade : Swap} />
-      )}
-      {catecash && !readOnly && (
-        <Tab.Screen name={Route.CateSavedSwaps} component={CateSavedSwaps} />
+      {!catecash && !readOnly && server.kind === 'remote' && !!swapService && (
+        <Tab.Screen name={Route.Swap} component={Swap} />
       )}
     </Tab.Navigator>
   );
