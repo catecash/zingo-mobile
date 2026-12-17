@@ -1,5 +1,5 @@
 import { ChainNameEnum } from '@app/AppState';
-import { cate20Intent } from '@app/services/cate20';
+import { cate20DexPlatform, cate20Intent } from '@app/services/cate20';
 
 const txid = 'ab'.repeat(32);
 const hash = 'cd'.repeat(32);
@@ -23,6 +23,13 @@ const accepted = {
   confirmations: 2,
   intentActivationHeight: 29523,
 };
+
+test('Tests that Mainnet trading stays on iOS while the Android binding is pending.', () => {
+  expect(cate20DexPlatform(ChainNameEnum.catecashMainnetChainName, 'ios')).toBe(true);
+  expect(cate20DexPlatform(ChainNameEnum.catecashMainnetChainName, 'android')).toBe(false);
+  expect(cate20DexPlatform(ChainNameEnum.catecashTestnetChainName, 'android')).toBe(false);
+  expect(cate20DexPlatform(ChainNameEnum.catecashDevnetChainName, 'android')).toBe(true);
+});
 
 function reply(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -144,7 +151,7 @@ describe('Devnet intent lookup', () => {
   test('checks the network and ID before fetching', async () => {
     const fetcher = jest.spyOn(global, 'fetch');
     expect(
-      await cate20Intent(ChainNameEnum.catecashMainnetChainName, txid),
+      await cate20Intent(ChainNameEnum.noneChainName, txid),
     ).toEqual({
       kind: 'error',
       code: 'unsupported_network',
@@ -168,6 +175,18 @@ describe('Devnet intent lookup', () => {
     expect(fetcher).toHaveBeenCalledWith(`https://relay-testnet.catecash.com/intent/${txid}`);
     fetcher.mockResolvedValueOnce(reply(200, accepted));
     expect(await cate20Intent(ChainNameEnum.catecashTestnetChainName, txid))
+      .toMatchObject({ kind: 'error', code: 'invalid_intent_response' });
+  });
+
+  test('Tests that Mainnet intent lookup accepts only a Mainnet response.', async () => {
+    const fetcher = jest.spyOn(global, 'fetch');
+    const mainnet = { ...accepted, network: 'mainnet' };
+    fetcher.mockResolvedValueOnce(reply(200, mainnet));
+    expect(await cate20Intent(ChainNameEnum.catecashMainnetChainName, txid))
+      .toEqual({ kind: 'intent', intent: mainnet });
+    expect(fetcher).toHaveBeenCalledWith(`https://relay.catecash.com/intent/${txid}`);
+    fetcher.mockResolvedValueOnce(reply(200, accepted));
+    expect(await cate20Intent(ChainNameEnum.catecashMainnetChainName, txid))
       .toMatchObject({ kind: 'error', code: 'invalid_intent_response' });
   });
 });

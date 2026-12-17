@@ -23,7 +23,7 @@ export function sellerHash(address: string) {
     encoded = encoded * 58n + BigInt(digit);
   }
   const hex = encoded.toString(16).padStart(52, '0');
-  if (hex.length !== 52 || (!hex.startsWith('1fc0') && !hex.startsWith('0784'))) return undefined;
+  if (hex.length !== 52 || !['1fc0', '0784', '0684'].includes(hex.slice(0, 4))) return undefined;
   const checksum = sha256(sha256(Buffer.from(hex.slice(0, 44), 'hex')));
   return Buffer.from(checksum.subarray(0, 4)).toString('hex') === hex.slice(44) ? hex.slice(4, 44) : undefined;
 }

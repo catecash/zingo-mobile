@@ -37,6 +37,11 @@ test('Tests that a Catecash Testnet transparent address yields its seller accoun
   expect(sellerHash('EMHKsQKxJbucJ4NBdJ9xZ9ZdDayLWutX19e')).toBe('42'.repeat(20));
 });
 
+test('Tests that a Catecash Mainnet transparent address yields its seller account.', () => {
+  expect(sellerHash('CaWh9Tn12TbdnMSQA6Fc14Zv4A7MkXDdBYV'))
+    .toBe('daa29a49ef1d139114b44c62eb4d664b6d3cfae5');
+});
+
 beforeEach(() => {
   jest.resetAllMocks();
   disk.clear();

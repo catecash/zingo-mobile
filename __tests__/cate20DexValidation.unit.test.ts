@@ -126,6 +126,19 @@ test('Tests that Testnet relay status uses the pinned genesis.', async () => {
     .toMatchObject({ kind: 'error', code: 'invalid_intent_response' });
 });
 
+test('Tests that Mainnet relay status uses the pinned genesis.', async () => {
+  const fetcher = jest.spyOn(global, 'fetch');
+  const status = { network: 'mainnet',
+    genesis: '050bf7476db81684aeb38337fc931bd8bc4480fde43fb0a14fef172f85c5c323',
+    scannedHeight: 50, tip: 50, scannedHash: hash, intentActivationHeight: 1 };
+  fetcher.mockResolvedValueOnce(reply(status));
+  expect(await cate20RelayStatus(ChainNameEnum.catecashMainnetChainName))
+    .toEqual({ kind: 'relayStatus', status: { kind: 'ready', ...status } });
+  fetcher.mockResolvedValueOnce(reply({ ...status, genesis }));
+  expect(await cate20RelayStatus(ChainNameEnum.catecashMainnetChainName))
+    .toMatchObject({ kind: 'error', code: 'invalid_intent_response' });
+});
+
 test('Tests that Testnet offers require the Testnet record tag.', async () => {
   const fetcher = jest.spyOn(global, 'fetch');
   const testnetIntent = { ...intent, network: 'testnet' };
@@ -138,6 +151,21 @@ test('Tests that Testnet offers require the Testnet record tag.', async () => {
     .toEqual({ kind: 'signedOffer', data: row });
   fetcher.mockResolvedValueOnce(reply({ ...row, offer: signed }));
   expect(await cate20DexFullSignedOffer(ChainNameEnum.catecashTestnetChainName, txid))
+    .toMatchObject({ kind: 'error', code: 'invalid_response' });
+});
+
+test('Tests that Mainnet offers require the Mainnet record tag.', async () => {
+  const fetcher = jest.spyOn(global, 'fetch');
+  const mainnetIntent = { ...intent, network: 'mainnet' };
+  const mainnetOffer = { ...signed,
+    intent_record: [...signed.intent_record.slice(0, 6), 3, ...signed.intent_record.slice(7)],
+    fill_record: [...signed.fill_record.slice(0, 6), 3, ...signed.fill_record.slice(7)] };
+  const row = { ...open, intent: mainnetIntent, offer: mainnetOffer };
+  fetcher.mockResolvedValueOnce(reply(row));
+  expect(await cate20DexFullSignedOffer(ChainNameEnum.catecashMainnetChainName, txid))
+    .toEqual({ kind: 'signedOffer', data: row });
+  fetcher.mockResolvedValueOnce(reply({ ...row, offer: signed }));
+  expect(await cate20DexFullSignedOffer(ChainNameEnum.catecashMainnetChainName, txid))
     .toMatchObject({ kind: 'error', code: 'invalid_response' });
 });
 

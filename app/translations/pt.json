@@ -86,7 +86,7 @@
   "cate20-dex-buy": {
     "tab": "Negociar",
     "title": "Comprar token",
-    "devnet-only": "Negociações disponíveis na Catecash Devnet e Testnet.",
+    "devnet-only": "Negociações disponíveis na Catecash Devnet, Testnet e Mainnet.",
     "back": "Voltar às ofertas",
     "refresh": "Atualizar ofertas",
     "loading": "Carregando ofertas…",

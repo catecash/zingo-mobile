@@ -12,6 +12,10 @@ export type Cate20DexRawResponse = {
 
 export const CATE20_DEX_DEFAULT_ANCHOR_CATEMOTO = '2000';
 
+const intentNetworkTag: Record<Cate20DexNetwork, string> = {
+  devnet: '01', testnet: '02', mainnet: '03',
+};
+
 export type Cate20DexIntentTerms = {
   ticker: string;
   amount: string;
@@ -388,9 +392,9 @@ function signedOffer(
     value.seller[0].vout !== 1 ||
     value.expiry_height !== intent.expiryHeight ||
     byteHex(value.intent_record.slice(0, 7)) !==
-      `434154530201${intent.network === 'devnet' ? '01' : '02'}` ||
+      `434154530201${intentNetworkTag[intent.network]}` ||
     byteHex(value.fill_record.slice(0, 7)) !==
-      `434154530202${intent.network === 'devnet' ? '01' : '02'}` ||
+      `434154530202${intentNetworkTag[intent.network]}` ||
     byteHex(value.fill_record.slice(7, 39)) !== intent.txid ||
     byteInteger(value.fill_record.slice(39, 43)) !== 1n ||
     byteInteger(value.intent_record.slice(15, 31)).toString() !==

@@ -86,7 +86,7 @@
   "cate20-dex-buy": {
     "tab": "Operar",
     "title": "Comprar un token",
-    "devnet-only": "Puedes operar en Catecash Devnet y Testnet.",
+    "devnet-only": "Puedes operar en Catecash Devnet, Testnet y Mainnet.",
     "back": "Volver a las ofertas",
     "refresh": "Actualizar ofertas",
     "loading": "Cargando ofertas…",
