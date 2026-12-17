@@ -1,0 +1,1 @@
+Version 1.4 adds CATE-20 token balances, transfers, and fixed-supply token creation on supported Catecash networks. Explore Catecash intent swap offers and review trades before submission. Check your CATE balance on the new Apple Watch companion. We also refined the send flow and wallet screens.

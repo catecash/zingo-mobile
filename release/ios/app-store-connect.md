@@ -13,13 +13,12 @@ The Mainnet product copy and review notes are saved in App Store Connect. The co
 | Support URL | `https://catecash.com/support/` |
 | Privacy policy URL | `https://catecash.com/privacy/` |
 
-App Store Connect uses `com.catecash.wallet`. The production iOS and Watch targets use version 1.4 and build 348; the latest App Store Connect build checked for this release was 347.
+App Store Connect uses the existing `com.catecash.wallet` app. Version 1.4, build 348, includes the Watch companion. Apple accepted the submission on December 17, 2026, and its status is Waiting for Review. The version is set to release automatically after approval. See [release notes](RELEASE_NOTES_1.4.md).
 
-## Before submission
+## Listing follow-up
 
 - Confirm the developer account is enrolled as an organization for a cryptocurrency wallet.
-- Add the mainnet chain and public wallet gateway, then verify every listing statement on the final release build.
-- Replace the Devnet screenshots with captures from that build. Include a funded wallet's send and history screens without exposing keys or recovery phrases.
+- Replace the older iPad captures with clean Mainnet images. Add Swap and token creation captures once those screens can be shown without connection or capture artifacts.
 - Verify the live support page and `am@catecash.com` mail action in the final build.
 - Audit the final build, its third-party libraries, wallet server, diagnostics, and support flow against the App Privacy answers.
 - Complete the age rating questionnaire, content rights, export compliance, and regional availability in App Store Connect. Confirm the financial and cryptocurrency answers with the account owner.
@@ -27,7 +26,7 @@ App Store Connect uses `com.catecash.wallet`. The production iOS and Watch targe
 - The account owner confirmed that the attached `catecash.mov` starts with app launch, was recorded on a physical device running the latest iOS release, and shows the typical wallet flow Apple requested.
 - Athena Live LLC owns the Catecash intellectual property and the catecash.com, catecash.net, and catecash.org domains. Attach proof in App Store Connect if Apple requests it.
 - App Store Connect shows the United States as the only available territory, with 174 territories unavailable.
-- Confirm the final bundle ID, signing team, version, build number, and review contact details in App Store Connect.
+- The submitted bundle ID, signing team, version, and build number were checked against the signed local IPA.
 
 Apple's field limits are 30 characters for the name and subtitle, 170 for promotional text, 4,000 for the description, and 100 bytes for keywords. The local copy meets these limits. Apple's age rating comes from its current questionnaire. The privacy answers must reflect the final app and integrated partners.
 

@@ -1,12 +1,12 @@
 name: Deploy Storybook
 
-# On every push to dev, publishes the interactive web Storybook to the
+# On every push to main, publishes the interactive web Storybook to the
 # Cloudflare Pages production URL — a stable link for browsing the current
 # components. Per-PR reports are preview deploys of the same project.
 
 on:
   push:
-    branches: [dev]
+    branches: [main]
     paths:
       - 'components/**'
       - 'app/theme/**'

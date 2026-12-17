@@ -1,1 +1,1 @@
-Create or restore a CATE wallet on your device. Send and receive CATE, review transactions, and manage your addresses.
+Manage CATE and CATE-20 tokens, create a fixed-supply token, explore Catecash swaps, and check your CATE balance on Apple Watch.

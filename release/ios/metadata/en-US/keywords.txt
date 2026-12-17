@@ -1,1 +1,1 @@
-cryptocurrency,digital cash,recovery phrase,QR code,transaction history,addresses
+Catecash,CATE,memecash,cash,collectible,digital,cat,parody,wallet,catecash.com,catcash,catcoin

@@ -10,7 +10,7 @@
 //
 // Usage:
 //   tsx scripts/react_compiler_report.mts                     full report
-//   tsx scripts/react_compiler_report.mts --base=dev          changed files
+//   tsx scripts/react_compiler_report.mts --base=main         changed files
 //   tsx scripts/react_compiler_report.mts --strict            fail on any bailout
 //   tsx scripts/react_compiler_report.mts --json=out.json     also write JSON
 

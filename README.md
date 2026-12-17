@@ -189,7 +189,7 @@ These run on every pull request:
 - `yarn typecheck`: TypeScript
 - `yarn lint:check`: ESLint
 - `yarn prettier:check`: Prettier over every JS/TS file in the repository, so one unformatted file fails it
-- `yarn check:compiler:changed --base=origin/dev`: the React Compiler ratchet; a changed file may not
+- `yarn check:compiler:changed --base=origin/main`: the React Compiler ratchet; a changed file may not
   add bailouts over its version in the base
 
 ### Memory Benchmark
