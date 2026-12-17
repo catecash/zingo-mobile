@@ -11,6 +11,8 @@ export type Cate20DexValidation = 'valid' | 'fee_changed' | 'input_unavailable' 
   'invalid_terms' | 'stale_wallet_data' | 'intent_expired';
 
 interface RPCModuleAPI {
+  publishWatchSnapshot(snapshot: string): Promise<void>;
+  publishWatchEvent(event: string): Promise<void>;
   // Wallet lifecycle
   walletExists(): Promise<string>;
   claimClient(): Promise<string>;

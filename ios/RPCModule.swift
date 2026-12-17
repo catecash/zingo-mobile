@@ -569,6 +569,16 @@ enum WalletStore {
 
 @objc(RPCModule)
 class RPCModule: NSObject {
+  @objc(publishWatchSnapshot:resolve:reject:)
+  func publishWatchSnapshot(_ snapshot: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    CatecashWatchBridge.shared.publish(snapshot: snapshot, resolve: resolve, reject: reject)
+  }
+
+  @objc(publishWatchEvent:resolve:reject:)
+  func publishWatchEvent(_ event: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    CatecashWatchBridge.shared.publish(event: event, resolve: resolve, reject: reject)
+  }
+
   @objc
   static func requiresMainQueueSetup() -> Bool {
       return true

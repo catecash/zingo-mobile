@@ -193,6 +193,8 @@ import {
 import { avatarCategoryOf } from '@ui/widgets/Avatar';
 import type { WalletEntry } from '@app/walletBackend';
 import { currencyForChain } from '@app/AppState/enums/CurrencyNameEnum';
+import NativeRPC from '@app/RPCModule/RPCModule';
+import { formatAtomicAmount } from '@app/utils/formatAmount';
 
 const en = require('@app/translations/en.json');
 const es = require('@app/translations/es.json');
@@ -1048,6 +1050,50 @@ export class LoadedAppClass extends Component<
       this.deliverLink();
     }
     this.publishReportState();
+    this.publishWatchState();
+  };
+
+  private watchSnapshot = '';
+  private watchSeen = new Set<string>();
+  private watchWallet = '';
+
+  publishWatchState = (): void => {
+    if (Platform.OS !== 'ios') return;
+    const { walletId, walletChainName, totalBalance, valueTransfers, privacy, switching } = this.state;
+    const catecash = walletChainName === ChainNameEnum.catecashMainnetChainName ||
+      walletChainName === ChainNameEnum.catecashTestnetChainName ||
+      walletChainName === ChainNameEnum.catecashDevnetChainName;
+    const atomic = totalBalance?.catecashAtomic;
+    const ready = switching.kind === 'none' && catecash && !!atomic;
+    const network = walletChainName === ChainNameEnum.catecashMainnetChainName ? 'Mainnet' :
+      walletChainName === ChainNameEnum.catecashTestnetChainName ? 'Testnet' : 'Devnet';
+    const balance = ready && !privacy && atomic
+      ? formatAtomicAmount(atomic.total) : '••••';
+    const snapshot = JSON.stringify({ walletId: ready ? walletId : '',
+      network: ready ? network : '', balance: ready ? balance : '—',
+      hidden: privacy, ready, updatedAt: Date.now() / 1000 });
+    const signature = JSON.stringify({ walletId: ready ? walletId : '', network: ready ? network : '',
+      balance: ready ? balance : '—', hidden: privacy, ready });
+    if (signature !== this.watchSnapshot) {
+      this.watchSnapshot = signature;
+      NativeRPC.publishWatchSnapshot(snapshot).catch(() => { this.watchSnapshot = ''; });
+    }
+    if (!ready || !valueTransfers) return;
+    if (this.watchWallet !== walletId) {
+      this.watchWallet = walletId;
+      this.watchSeen = new Set(valueTransfers.filter(vt => vt.status === RPCValueTransfersStatusEnum.confirmed)
+        .map(vt => `${vt.txid}:${vt.kind}`));
+      return;
+    }
+    for (const vt of valueTransfers) {
+      if (vt.status !== RPCValueTransfersStatusEnum.confirmed ||
+          (vt.kind !== ValueTransferKindEnum.Sent && vt.kind !== ValueTransferKindEnum.Received)) continue;
+      const id = `${vt.txid}:${vt.kind}`;
+      if (this.watchSeen.has(id)) continue;
+      this.watchSeen.add(id);
+      NativeRPC.publishWatchEvent(JSON.stringify({ walletId, id, kind: vt.kind, network }))
+        .catch(() => { this.watchSeen.delete(id); });
+    }
   };
 
   publishReportState = (): void => {
