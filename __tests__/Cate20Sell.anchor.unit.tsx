@@ -430,7 +430,7 @@ test.each(['wallet', 'network', 'address'])(
     view.rerender(sell(preview, submit, change === 'wallet' ? 'seller-b' : 'seller-a',
       change === 'network' ? ChainNameEnum.catecashTestnetChainName : ChainNameEnum.catecashDevnetChainName,
       change === 'address' ? second : source));
-    await view.findByTestId(change === 'network' ? 'cate20.dex.sell.error' : 'cate20.dex.sell.amount');
+    await view.findByTestId('cate20.dex.sell.amount');
     await act(async () => { finish(reviewed()); await pending; });
     view.rerender(sell(preview, submit));
     await view.findByTestId('cate20.dex.sell.amount');

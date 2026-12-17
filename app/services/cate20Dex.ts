@@ -2,8 +2,8 @@ import { ripemd160 } from '@noble/hashes/legacy.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { ChainNameEnum } from '@app/AppState';
 import type { ErrorKeyed } from '@app/AppState/types/Result';
-import { cate20Accounts, cate20DexEndpoint, cate20Intent, parseCate20Intent } from './cate20';
-import type { Cate20Intent } from './cate20';
+import { cate20Accounts, cate20DexEndpoint, cate20DexNetwork, cate20Intent, parseCate20Intent } from './cate20';
+import type { Cate20DexNetwork, Cate20Intent } from './cate20';
 
 export type Cate20DexRawResponse = {
   httpStatus: number;
@@ -387,8 +387,10 @@ function signedOffer(
     byteHex([...value.seller[0].txid].reverse()) !== intent.txid ||
     value.seller[0].vout !== 1 ||
     value.expiry_height !== intent.expiryHeight ||
-    byteHex(value.intent_record.slice(0, 7)) !== '43415453020101' ||
-    byteHex(value.fill_record.slice(0, 7)) !== '43415453020201' ||
+    byteHex(value.intent_record.slice(0, 7)) !==
+      `434154530201${intent.network === 'devnet' ? '01' : '02'}` ||
+    byteHex(value.fill_record.slice(0, 7)) !==
+      `434154530202${intent.network === 'devnet' ? '01' : '02'}` ||
     byteHex(value.fill_record.slice(7, 39)) !== intent.txid ||
     byteInteger(value.fill_record.slice(39, 43)) !== 1n ||
     byteInteger(value.intent_record.slice(15, 31)).toString() !==
@@ -462,14 +464,16 @@ function relayTip(value: unknown): Cate20DexRelayTip | undefined {
 function acceptedIntent(
   value: unknown,
   id: string,
+  network: Cate20DexNetwork,
 ): Cate20DexReadyIntent | undefined {
-  const intent = parseCate20Intent(value, id);
+  const intent = parseCate20Intent(value, id, network);
   return intent?.status === 'accepted' ? intent : undefined;
 }
 
 function listing(
   value: unknown,
   id: string,
+  network: Cate20DexNetwork,
 ): Cate20DexIntentListing | undefined {
   if (
     !isDexRecord(value) ||
@@ -478,7 +482,7 @@ function listing(
     !isTradeState(value.status)
   )
     return undefined;
-  const intent = acceptedIntent(value.intent, id);
+  const intent = acceptedIntent(value.intent, id, network);
   const tip = relayTip(value.relayTip);
   if (!intent || !tip || value.seller !== intent.seller) return undefined;
   const base = { id, seller: value.seller, intent, relayTip: tip };
@@ -522,7 +526,7 @@ function listing(
   };
 }
 
-function summary(value: unknown): Cate20DexIntentOfferSummary | undefined {
+function summary(value: unknown, network: Cate20DexNetwork): Cate20DexIntentOfferSummary | undefined {
   if (
     !isDexRecord(value) ||
     !isDexHash(value.id) ||
@@ -532,7 +536,7 @@ function summary(value: unknown): Cate20DexIntentOfferSummary | undefined {
     (value.txid !== null && !isDexHash(value.txid))
   )
     return undefined;
-  const intent = acceptedIntent(value.intent, value.id);
+  const intent = acceptedIntent(value.intent, value.id, network);
   const tip = relayTip(value.relayTip);
   if (!intent || !tip || value.seller !== intent.seller) return undefined;
   return {
@@ -636,7 +640,7 @@ export function cate20DexReady(
   return validatedDex(
     () => cate20DexIntentReady(chain, txid, signal),
     200,
-    body => acceptedIntent(body, txid),
+    body => acceptedIntent(body, txid, cate20DexNetwork(chain) ?? 'devnet'),
     'readyIntent',
   );
 }
@@ -648,7 +652,7 @@ export function cate20DexListedIntent(
   return validatedDex(
     () => cate20DexListIntent(chain, txid),
     201,
-    body => listing(body, txid),
+    body => listing(body, txid, cate20DexNetwork(chain) ?? 'devnet'),
     'listing',
   );
 }
@@ -661,7 +665,8 @@ export function cate20DexOfferSummaries(
     200,
     body => {
       if (!Array.isArray(body)) return undefined;
-      const summaries = body.map(summary);
+      const network = cate20DexNetwork(chain) ?? 'devnet';
+      const summaries = body.map(value => summary(value, network));
       return summaries.every(value => value !== undefined)
         ? summaries
         : undefined;
@@ -678,7 +683,7 @@ export function cate20DexOfferDetails(
   return validatedDex(
     () => cate20DexOffer(chain, id, signal),
     200,
-    body => listing(body, id),
+    body => listing(body, id, cate20DexNetwork(chain) ?? 'devnet'),
     'offerDetail',
   );
 }
@@ -707,7 +712,7 @@ function sameIntentTerms(a: Cate20DexReadyIntent, b: Cate20DexReadyIntent) {
 export async function cate20DexVerifiedPurchase(
   chain: ChainNameEnum, id: string, buyer: string, walletTip: number,
 ): Promise<Cate20DexClientResult<'signedOffer', Cate20DexOpenSignedOfferRow>> {
-  if (chain !== ChainNameEnum.catecashDevnetChainName || !isDexHash(id) || !isDexAccount(buyer))
+  if (!cate20DexNetwork(chain) || !isDexHash(id) || !isDexAccount(buyer))
     return clientFailure('invalid_response');
   const response = await cate20DexTradeStatusRequest(chain, id).catch(() => undefined);
   if (!response) return clientFailure('dex_unavailable');
@@ -748,7 +753,7 @@ export function cate20DexPublishedOffer(
     () => cate20DexSubmitOffer(chain, offer),
     201,
     body => {
-      const row = listing(body, id);
+      const row = listing(body, id, cate20DexNetwork(chain) ?? 'devnet');
       return row?.status === 'open' &&
         row.offer &&
         JSON.stringify(row.offer) === JSON.stringify(offer)

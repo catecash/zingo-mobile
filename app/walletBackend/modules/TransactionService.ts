@@ -7,6 +7,7 @@
  * deposits run the same way. The inSend flag is exposed so the UI can gate
  * actions that must not run during a send.
  */
+import { Platform } from 'react-native';
 import { ChainNameEnum, SendJsonToTypeType } from '@app/AppState';
 import RPCModule from '@app/RPCModule';
 import { parseCate20DexPreviewResult, validIntentAnchor, validIntentNonce,
@@ -19,7 +20,7 @@ import { cate20DexBroadcastFill, cate20DexVerifiedPurchase, cate20DexIntentReady
 import type { Cate20DexClientFailure, Cate20DexCoin, Cate20DexFillSubmission,
   Cate20DexIntentSubmissionResult, Cate20DexOpenSignedOfferRow,
   Cate20DexReadyIntent } from '@app/services/cate20Dex';
-import { cate20Accounts, parseCate20Intent } from '@app/services/cate20';
+import { cate20Accounts, cate20DexNetwork, parseCate20Intent } from '@app/services/cate20';
 import { clearSellerIntent, loadSellerIntent, reserveSellerIntent, saveSellerIntent, matchesSellerIntent,
   sellerHash, sellerOfferHash, sellerOfferMatches, replaceSellerIntent, withSellerListing } from '@app/services/cate20SellerStore';
 import { loadBuyerFill, reserveBuyerFill, saveBuyerFill, clearBuyerFill } from '@app/services/cate20BuyerStore';
@@ -137,7 +138,7 @@ async function readyDexIntent(chain: ChainNameEnum, txid: string): Promise<
     const response = await cate20DexIntentReady(chain, txid);
     if (response.httpStatus !== 200)
       return { kind: 'error', code: 'request_rejected', errorKey: 'cate20-dex.request-rejected' };
-    const intent = parseCate20Intent(response.body, txid);
+    const intent = parseCate20Intent(response.body, txid, cate20DexNetwork(chain) ?? 'devnet');
     if (intent?.status !== 'accepted')
       return { kind: 'error', code: 'invalid_response', errorKey: 'cate20-dex.invalid-response' };
     return { kind: 'ready', data: intent, raw: JSON.stringify(response.body) };
@@ -342,7 +343,8 @@ export class TransactionService {
   async previewCate20DexIntent(request: Cate20DexIntentArgs): Promise<Cate20DexIntentPreviewResult> {
     const args = { ...request };
     const { chain, source, ticker, amount, priceCatemoto, expiryHeight, anchorCatemoto } = args;
-    if (chain !== ChainNameEnum.catecashDevnetChainName || chain !== this.config.server.chainName)
+    if (!cate20DexNetwork(chain) || (chain === ChainNameEnum.catecashTestnetChainName && Platform?.OS !== 'ios') ||
+        chain !== this.config.server.chainName)
       return { kind: 'error', code: 'wrong_network' };
     if (this.config.readOnly) return { kind: 'error', code: 'read_only' };
     if (typeof source !== 'string' || !/^\S+$/.test(source) ||
@@ -409,7 +411,8 @@ export class TransactionService {
       return { kind: 'error', code: 'intent_transaction_mismatch' };
     const { chain } = request;
     const { seller, ticker, amount, nonce, priceCatemoto, expiryHeight, anchorCatemoto, rawHex } = reviewed;
-    if (chain !== ChainNameEnum.catecashDevnetChainName || chain !== this.config.server.chainName)
+    if (!cate20DexNetwork(chain) || (chain === ChainNameEnum.catecashTestnetChainName && Platform?.OS !== 'ios') ||
+        chain !== this.config.server.chainName)
       return { kind: 'error', code: 'wrong_network' };
     if (this.config.readOnly || this.config.sellerWallet?.(seller)?.id !== walletId)
       return { kind: 'error', code: 'invalid_seller' };
@@ -482,7 +485,8 @@ export class TransactionService {
   }
 
   async signCate20DexOffer({ chain, source, id }: Cate20DexTradeArgs): Promise<Publication> {
-    const seller = () => !this.config.readOnly && chain === ChainNameEnum.catecashDevnetChainName &&
+    const seller = () => !this.config.readOnly && !!cate20DexNetwork(chain) &&
+      (chain !== ChainNameEnum.catecashTestnetChainName || Platform?.OS === 'ios') &&
       chain === this.config.server.chainName ? this.config.sellerWallet?.(source) : undefined;
     const walletId = seller()?.id;
     if (!walletId) return { kind: 'error', code: 'DexInvalidTerms' };
@@ -582,7 +586,8 @@ export class TransactionService {
   private readonly fills = new WeakMap<Cate20DexFillPreview, PreparedFill>();
 
   private buyerWallet(chain: ChainNameEnum, source: string) {
-    if (this.config.readOnly || chain !== ChainNameEnum.catecashDevnetChainName ||
+    if (this.config.readOnly || !cate20DexNetwork(chain) ||
+        (chain === ChainNameEnum.catecashTestnetChainName && Platform?.OS !== 'ios') ||
         chain !== this.config.server.chainName) return undefined;
     return (this.config.buyerWallet ?? this.config.sellerWallet)?.(source);
   }

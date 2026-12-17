@@ -53,6 +53,8 @@ async function forget(owner: string): Promise<void> {
   await AsyncStorage.removeItem(SAVED_BALANCE_KEY_PREFIX + owner);
   await AsyncStorage.removeItem(sellerIntentKey(ChainNameEnum.catecashDevnetChainName, owner));
   await forgetBuyerFill(ChainNameEnum.catecashDevnetChainName, owner);
+  await AsyncStorage.removeItem(sellerIntentKey(ChainNameEnum.catecashTestnetChainName, owner));
+  await forgetBuyerFill(ChainNameEnum.catecashTestnetChainName, owner);
 }
 
 /**

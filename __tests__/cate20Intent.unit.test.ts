@@ -144,7 +144,7 @@ describe('Devnet intent lookup', () => {
   test('checks the network and ID before fetching', async () => {
     const fetcher = jest.spyOn(global, 'fetch');
     expect(
-      await cate20Intent(ChainNameEnum.catecashTestnetChainName, txid),
+      await cate20Intent(ChainNameEnum.catecashMainnetChainName, txid),
     ).toEqual({
       kind: 'error',
       code: 'unsupported_network',
@@ -158,5 +158,16 @@ describe('Devnet intent lookup', () => {
       errorKey: 'cate20-intent.invalid-id',
     });
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  test('Tests that Testnet intent lookup rejects a Devnet response.', async () => {
+    const fetcher = jest.spyOn(global, 'fetch');
+    fetcher.mockResolvedValueOnce(reply(200, { ...accepted, network: 'testnet' }));
+    expect(await cate20Intent(ChainNameEnum.catecashTestnetChainName, txid))
+      .toEqual({ kind: 'intent', intent: { ...accepted, network: 'testnet' } });
+    expect(fetcher).toHaveBeenCalledWith(`https://relay-testnet.catecash.com/intent/${txid}`);
+    fetcher.mockResolvedValueOnce(reply(200, accepted));
+    expect(await cate20Intent(ChainNameEnum.catecashTestnetChainName, txid))
+      .toMatchObject({ kind: 'error', code: 'invalid_intent_response' });
   });
 });

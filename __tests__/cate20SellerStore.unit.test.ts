@@ -3,7 +3,7 @@ import { ChainNameEnum } from '@app/AppState';
 import RPCModule from '@app/RPCModule';
 import { cate20Accounts } from '@app/services/cate20';
 import { cate20DexNonceAccount, cate20DexSubmitIntent } from '@app/services/cate20Dex';
-import { clearSellerIntent, loadSellerIntent, reserveSellerIntent, saveSellerIntent,
+import { clearSellerIntent, loadSellerIntent, reserveSellerIntent, saveSellerIntent, sellerHash,
   sellerIntentKey } from '@app/services/cate20SellerStore';
 import { TransactionService } from '@app/walletBackend/modules/TransactionService';
 
@@ -11,7 +11,9 @@ jest.mock('@app/RPCModule', () => ({
   __esModule: true,
   default: { cate20DexPreviewIntent: jest.fn(), cate20DexValidateIntent: jest.fn(), cate20DexIntentTxid: jest.fn() },
 }));
-jest.mock('@app/services/cate20', () => ({ cate20Accounts: jest.fn() }));
+jest.mock('@app/services/cate20', () => ({
+  ...jest.requireActual('@app/services/cate20'), cate20Accounts: jest.fn(),
+}));
 jest.mock('@app/services/cate20Dex', () => ({ cate20DexNonceAccount: jest.fn(), cate20DexSubmitIntent: jest.fn() }));
 jest.mock('@app/walletBackend/utils/syncBracket', () => ({ withSyncStopped: jest.fn() }));
 
@@ -30,6 +32,10 @@ const disk = new Map<string, string>();
 const key = sellerIntentKey(chain, walletId);
 const submit = jest.mocked(cate20DexSubmitIntent);
 const store = jest.mocked(AsyncStorage);
+
+test('Tests that a Catecash Testnet transparent address yields its seller account.', () => {
+  expect(sellerHash('EMHKsQKxJbucJ4NBdJ9xZ9ZdDayLWutX19e')).toBe('42'.repeat(20));
+});
 
 beforeEach(() => {
   jest.resetAllMocks();

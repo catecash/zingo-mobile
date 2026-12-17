@@ -53,6 +53,16 @@ const reply = (body: unknown, status = 200) =>
 
 afterEach(() => jest.restoreAllMocks());
 
+test('Tests that a Testnet signed offer posts unchanged to the Testnet DEX.', async () => {
+  const fetcher = jest.spyOn(global, 'fetch').mockResolvedValueOnce(reply({ id: txid }, 201));
+  await cate20DexSubmitOffer(ChainNameEnum.catecashTestnetChainName, offer);
+  expect(fetcher).toHaveBeenCalledWith('https://relay-testnet.catecash.com/dex/offers', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ offer }),
+  });
+});
+
 test('intent readiness calls the DEX GET route', async () => {
   const fetcher = jest
     .spyOn(global, 'fetch')

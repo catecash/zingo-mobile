@@ -2,7 +2,9 @@ jest.mock('@app/RPCModule', () => ({
   __esModule: true,
   default: { cate20DexIntentTxid: jest.fn(), cate20DexBuildIntent: jest.fn(), cate20DexPreviewIntent: jest.fn(), cate20DexValidateIntent: jest.fn() },
 }));
-jest.mock('@app/services/cate20', () => ({ cate20Accounts: jest.fn() }));
+jest.mock('@app/services/cate20', () => ({
+  ...jest.requireActual('@app/services/cate20'), cate20Accounts: jest.fn(),
+}));
 jest.mock('@app/services/cate20Dex', () => ({
   cate20DexNonceAccount: jest.fn(),
   cate20DexSubmitIntent: jest.fn(),

@@ -1,4 +1,5 @@
 import { ChainNameEnum } from '@app/AppState';
+import { cate20DexNetwork } from './cate20';
 import { cate20Intent, endpoint, type Cate20Intent } from './cate20';
 import {
   cate20DexOfferDetails, cate20DexTradeStatusRequest, cate20DexValidatedTradeStatus,
@@ -41,7 +42,7 @@ function matchesPayment(tx: Record<string, unknown>, fill: BuyerFill, offer: Cat
 export async function checkBuyerStatus(
   chain: ChainNameEnum, fill: BuyerFill, walletTip: number, signal?: AbortSignal,
 ): Promise<BuyerStatus> {
-  if (chain !== ChainNameEnum.catecashDevnetChainName) return { kind: 'error', code: 'wrong_network' };
+  if (!cate20DexNetwork(chain)) return { kind: 'error', code: 'wrong_network' };
   const response = await cate20DexTradeStatusRequest(chain, fill.id, signal).catch(() => undefined);
   if (!response || response.httpStatus !== 200) return unavailable;
   const trade = cate20DexValidatedTradeStatus(response, fill.id);

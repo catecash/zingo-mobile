@@ -7,7 +7,9 @@ jest.mock('@app/services/SettingsFileImpl', () => ({
   __esModule: true,
   default: { readSettings: jest.fn() },
 }));
-jest.mock('@app/services/cate20', () => ({ parseCate20Intent: jest.fn() }));
+jest.mock('@app/services/cate20', () => ({
+  ...jest.requireActual('@app/services/cate20'), parseCate20Intent: jest.fn(),
+}));
 jest.mock('@app/services/cate20Dex', () => ({
   cate20DexIntentReady: jest.fn(),
   cate20DexListedIntent: jest.fn(),

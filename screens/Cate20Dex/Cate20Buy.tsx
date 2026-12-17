@@ -3,8 +3,9 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { AddressKindEnum, ChainNameEnum } from '@app/AppState';
+import { AddressKindEnum } from '@app/AppState';
 import { ContextAppLoaded } from '@app/context';
+import { cate20DexNetwork } from '@app/services/cate20';
 import { cate20DexOfferSummaries, type Cate20DexIntentOfferSummary } from '@app/services/cate20Dex';
 import type { Cate20DexFillPreview } from '@app/walletBackend';
 import { buyerSyncReady } from '@app/walletBackend/utils/syncProgress';
@@ -45,9 +46,9 @@ function BuyerSession({ owners }: { owners: string[] }) {
   const syncGeneration = useRef(0);
   const monitor = useBuyerMonitor(walletId, chain, tip);
   const { fill, status } = monitor;
-  const devnet = chain === ChainNameEnum.catecashDevnetChainName;
+  const tradeNetwork = !!cate20DexNetwork(chain);
   const refresh = useCallback(async () => {
-    if (!devnet || lock.current) return;
+    if (!tradeNetwork || lock.current) return;
     const request = ++generation.current;
     setBusy(true);
     setFailure(undefined);
@@ -59,7 +60,7 @@ function BuyerSession({ owners }: { owners: string[] }) {
       else setOffers(result.data.filter(offer => offer.status === 'open'));
     } catch { if (generation.current === request) setFailure({ code: 'dex_unavailable' }); }
     finally { if (generation.current === request) setBusy(false); }
-  }, [chain, devnet]);
+  }, [chain, tradeNetwork]);
 
   useFocusEffect(useCallback(() => {
     refresh();
@@ -130,7 +131,7 @@ function BuyerSession({ owners }: { owners: string[] }) {
     <ScrollView testID="cate20.dex.buy.scroll" style={styles.fill}
       contentContainerStyle={{ padding: space20, gap: space16 }}>
       <Text variant="subtitle">{t('title')}</Text>
-      {!devnet ? <Text variant="bodySmall">{t('devnet-only')}</Text> :
+      {!tradeNetwork ? <Text variant="bodySmall">{t('devnet-only')}</Text> :
         monitor.loading ? <Text variant="bodySmall">{t('checking')}</Text> :
         monitor.storageError ? <>
           <TradeError failure={{ code: 'dex_unavailable' }} />

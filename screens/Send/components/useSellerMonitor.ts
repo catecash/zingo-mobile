@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { ChainNameEnum } from '@app/AppState';
+import { cate20DexNetwork } from '@app/services/cate20';
 import { checkSellerReadiness, type SellerReadiness } from '@app/services/cate20SellerReadiness';
 import { clearSellerIntent, loadSellerIntent, reconcileSellerOffer, type SellerIntent } from '@app/services/cate20SellerStore';
 
@@ -21,7 +22,7 @@ function terminal(status: SellerReadiness) {
 
 export function useSellerMonitor(walletId: string, chain: ChainNameEnum, tip: number) {
   const scope = JSON.stringify([chain, walletId]);
-  const enabled = chain === ChainNameEnum.catecashDevnetChainName && !!walletId;
+  const enabled = !!cate20DexNetwork(chain) && !!walletId;
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [status, setStatus] = useState<SellerReadiness>();
   const [reloadId, setReloadId] = useState(0);
