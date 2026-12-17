@@ -8,6 +8,7 @@ import {
 
 import { ChainNameEnum, Route } from '@app/AppState';
 import { ContextAppLoaded, useSwapService } from '@app/context';
+import { cate20DexPlatform } from '@app/services/cate20';
 import { AppDrawerParamList, HomeTabParamList } from '@app/types';
 import CustomTabBar from './CustomTabBar';
 import { skipExitingWithScreen } from './screenLayout';
@@ -135,7 +136,6 @@ function HomeTabs() {
   const { readOnly, server, walletChainName } = useContext(ContextAppLoaded);
   const swapService = useSwapService();
   const catecash = walletChainName === ChainNameEnum.catecashMainnetChainName;
-  const catecashDevnet = walletChainName === ChainNameEnum.catecashDevnetChainName;
   return (
     <Tab.Navigator
       detachInactiveScreens={true}
@@ -149,7 +149,7 @@ function HomeTabs() {
       {!readOnly && server.kind === 'remote' && (
         <Tab.Screen name={Route.Send} component={Send} />
       )}
-      {(catecashDevnet || walletChainName === ChainNameEnum.catecashTestnetChainName && Platform.OS === 'ios') &&
+      {cate20DexPlatform(walletChainName, Platform.OS) &&
         !readOnly && server.kind === 'remote' && (
         <Tab.Screen name={Route.Cate20Dex} component={Cate20Buy} />
       )}

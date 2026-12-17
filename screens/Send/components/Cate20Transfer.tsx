@@ -8,7 +8,7 @@ import { openScanner } from '@app/navigation/navigate';
 import { useResult } from '@app/navigation/results';
 import { parseZcashURI } from '@app/uris';
 import { space8, space16, space20, useTheme } from '@app/theme';
-import { cate20Accounts, cate20DexNetwork, cate20Intent, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
+import { cate20Accounts, cate20DexNetwork, cate20DexPlatform, cate20Intent, formatTokenAmount, parseTokenAmount, type Cate20Account } from '@app/services/cate20';
 import { loadSellerIntent, matchesSellerTerms, sellerHash } from '@app/services/cate20SellerStore';
 import Button from '@ui/primitives/Button';
 import Banner from '@ui/widgets/Banner';
@@ -28,6 +28,12 @@ async function checkSale(chain: ChainNameEnum, walletId: string, account: Cate20
   ticker: string, tip: number, signal?: AbortSignal): Promise<SaleCheck> {
   if (!cate20DexNetwork(chain)) return { kind: 'clear' };
   try {
+    if (account.activeIntents !== undefined || chain === ChainNameEnum.catecashMainnetChainName) {
+      if (account.scannedHeight !== account.tip || account.tip < tip || !account.activeIntents)
+        return { kind: 'uncertain' };
+      const active = account.activeIntents.find(intent => intent.ticker === ticker);
+      if (active) return { kind: 'active', expiryHeight: active.expiryHeight };
+    }
     const sale = await loadSellerIntent(chain, walletId);
     if (!sale || sale.seller !== account.address || sale.ticker !== ticker) return { kind: 'clear' };
     if (account.scannedHeight === account.tip && account.tip >= tip && account.tip > sale.expiryHeight)
@@ -48,8 +54,9 @@ async function checkSale(chain: ChainNameEnum, walletId: string, account: Cate20
 export default function Cate20Transfer({ initialTicker }: { initialTicker?: string }) {
   const { addresses, info, readOnly, sendCate20Transfer, server, translate, walletId, walletChainName } = useContext(ContextAppLoaded);
   const testnet = walletChainName === ChainNameEnum.catecashTestnetChainName;
-  const networkLabel = testnet ? 'Testnet' : 'Devnet';
-  const recipientPrefix = testnet ? 'E' : 'yP';
+  const mainnet = walletChainName === ChainNameEnum.catecashMainnetChainName;
+  const networkLabel = mainnet ? 'Mainnet' : testnet ? 'Testnet' : 'Devnet';
+  const recipientPrefix = mainnet ? 'Ca' : testnet ? 'E' : 'yP';
   const { colors } = useTheme();
   const owners = useMemo(() => addresses?.filter(address => address.addressKind === AddressKindEnum.t)
     .map(address => address.address) ?? [], [addresses]);
@@ -185,20 +192,28 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
     setMessage('');
     setConfirmed('');
     try {
-      const check = await checkSale(walletChainName, walletId, selectedAccount, token.ticker, tip);
+      const [fresh] = await cate20Accounts(walletChainName, [selectedAccount.address]);
+      if (request !== generation.current) return;
+      const currentToken = fresh?.tokens.find(entry => entry.ticker === token.ticker);
+      if (!fresh || !currentToken || currentToken.decimals !== token.decimals ||
+          units > BigInt(currentToken.amount)) {
+        setSaleCheck({ kind: 'uncertain' });
+        return;
+      }
+      const check = await checkSale(walletChainName, walletId, fresh, token.ticker, tip);
       if (request !== generation.current) return;
       setSaleCheck(check);
       if (check.kind !== 'clear') return;
       const sent = await sendCate20Transfer({
         source: selectedAccount.address, ticker: token.ticker,
-        amount: String(units), nonce: selectedAccount.nextNonce,
+        amount: String(units), nonce: fresh.nextNonce,
         recipient: recipient.trim(),
       });
       if (sent.kind === 'error') {
         setMessage(translate(sent.errorKey) as string);
         return;
       }
-      const held = { source: selectedAccount.address, nonce: selectedAccount.nextNonce,
+      const held = { source: selectedAccount.address, nonce: fresh.nextNonce,
         txid: sent.receipt };
       setPending(held);
       await AsyncStorage.setItem(pendingKey, JSON.stringify(held));
@@ -286,8 +301,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
         <View style={styles.action}>
           <Button variant="primary" title={`Review ${selectedTicker.toUpperCase()} send`}
             onPress={confirm} disabled={!canReview} busy={busy} testID="send.cate20.review" />
-          {(walletChainName === ChainNameEnum.catecashDevnetChainName ||
-            walletChainName === ChainNameEnum.catecashTestnetChainName && Platform.OS === 'ios') &&
+          {cate20DexPlatform(walletChainName, Platform.OS) &&
             <Button variant="secondary" title={translate('cate20-dex-sell.open') as string}
               onPress={() => setSelling(true)} disabled={readOnly || busy}
               testID="cate20.dex.sell.open" />}

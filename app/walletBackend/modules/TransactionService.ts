@@ -20,7 +20,7 @@ import { cate20DexBroadcastFill, cate20DexVerifiedPurchase, cate20DexIntentReady
 import type { Cate20DexClientFailure, Cate20DexCoin, Cate20DexFillSubmission,
   Cate20DexIntentSubmissionResult, Cate20DexOpenSignedOfferRow,
   Cate20DexReadyIntent } from '@app/services/cate20Dex';
-import { cate20Accounts, cate20DexNetwork, parseCate20Intent } from '@app/services/cate20';
+import { cate20Accounts, cate20DexNetwork, cate20DexPlatform, parseCate20Intent } from '@app/services/cate20';
 import { clearSellerIntent, loadSellerIntent, reserveSellerIntent, saveSellerIntent, matchesSellerIntent,
   sellerHash, sellerOfferHash, sellerOfferMatches, replaceSellerIntent, withSellerListing } from '@app/services/cate20SellerStore';
 import { loadBuyerFill, reserveBuyerFill, saveBuyerFill, clearBuyerFill } from '@app/services/cate20BuyerStore';
@@ -343,8 +343,7 @@ export class TransactionService {
   async previewCate20DexIntent(request: Cate20DexIntentArgs): Promise<Cate20DexIntentPreviewResult> {
     const args = { ...request };
     const { chain, source, ticker, amount, priceCatemoto, expiryHeight, anchorCatemoto } = args;
-    if (!cate20DexNetwork(chain) || (chain === ChainNameEnum.catecashTestnetChainName && Platform?.OS !== 'ios') ||
-        chain !== this.config.server.chainName)
+    if (!cate20DexPlatform(chain, Platform?.OS) || chain !== this.config.server.chainName)
       return { kind: 'error', code: 'wrong_network' };
     if (this.config.readOnly) return { kind: 'error', code: 'read_only' };
     if (typeof source !== 'string' || !/^\S+$/.test(source) ||
@@ -411,8 +410,7 @@ export class TransactionService {
       return { kind: 'error', code: 'intent_transaction_mismatch' };
     const { chain } = request;
     const { seller, ticker, amount, nonce, priceCatemoto, expiryHeight, anchorCatemoto, rawHex } = reviewed;
-    if (!cate20DexNetwork(chain) || (chain === ChainNameEnum.catecashTestnetChainName && Platform?.OS !== 'ios') ||
-        chain !== this.config.server.chainName)
+    if (!cate20DexPlatform(chain, Platform?.OS) || chain !== this.config.server.chainName)
       return { kind: 'error', code: 'wrong_network' };
     if (this.config.readOnly || this.config.sellerWallet?.(seller)?.id !== walletId)
       return { kind: 'error', code: 'invalid_seller' };
@@ -485,8 +483,7 @@ export class TransactionService {
   }
 
   async signCate20DexOffer({ chain, source, id }: Cate20DexTradeArgs): Promise<Publication> {
-    const seller = () => !this.config.readOnly && !!cate20DexNetwork(chain) &&
-      (chain !== ChainNameEnum.catecashTestnetChainName || Platform?.OS === 'ios') &&
+    const seller = () => !this.config.readOnly && cate20DexPlatform(chain, Platform?.OS) &&
       chain === this.config.server.chainName ? this.config.sellerWallet?.(source) : undefined;
     const walletId = seller()?.id;
     if (!walletId) return { kind: 'error', code: 'DexInvalidTerms' };
@@ -586,8 +583,7 @@ export class TransactionService {
   private readonly fills = new WeakMap<Cate20DexFillPreview, PreparedFill>();
 
   private buyerWallet(chain: ChainNameEnum, source: string) {
-    if (this.config.readOnly || !cate20DexNetwork(chain) ||
-        (chain === ChainNameEnum.catecashTestnetChainName && Platform?.OS !== 'ios') ||
+    if (this.config.readOnly || !cate20DexPlatform(chain, Platform?.OS) ||
         chain !== this.config.server.chainName) return undefined;
     return (this.config.buyerWallet ?? this.config.sellerWallet)?.(source);
   }

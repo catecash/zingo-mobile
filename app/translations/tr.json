@@ -86,7 +86,7 @@
   "cate20-dex-buy": {
     "tab": "Alım satım",
     "title": "Token satın al",
-    "devnet-only": "Alım satım Catecash Devnet ve Testnet’te kullanılabilir.",
+    "devnet-only": "Alım satım Catecash Devnet, Testnet ve Mainnet’te kullanılabilir.",
     "back": "Tekliflere dön",
     "refresh": "Teklifleri yenile",
     "loading": "Teklifler yükleniyor…",

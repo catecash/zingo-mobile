@@ -86,7 +86,7 @@
   "cate20-dex-buy": {
     "tab": "Торговля",
     "title": "Купить токен",
-    "devnet-only": "Торговля доступна в Catecash Devnet и Testnet.",
+    "devnet-only": "Торговля доступна в Catecash Devnet, Testnet и Mainnet.",
     "back": "К предложениям",
     "refresh": "Обновить предложения",
     "loading": "Загрузка предложений…",

@@ -14,12 +14,24 @@ export function endpoint(chain: ChainNameEnum): { explorer: string; relay: strin
   throw new Error('Unsupported token network.');
 }
 
-export type Cate20DexNetwork = 'devnet' | 'testnet';
+export type Cate20DexNetwork = 'devnet' | 'testnet' | 'mainnet';
+
+const dexGenesis: Record<Cate20DexNetwork, string> = {
+  devnet: '6b9c4d783359202111571c123309b2c0511d1bf9036f74dee4921f04e1f0a9cf',
+  testnet: '15999c77e978a180c2f3fe2ec8478f8123e5c923f20bedaaf1b156fc38c4dda2',
+  mainnet: '050bf7476db81684aeb38337fc931bd8bc4480fde43fb0a14fef172f85c5c323',
+};
 
 export function cate20DexNetwork(chain: ChainNameEnum): Cate20DexNetwork | undefined {
   if (chain === ChainNameEnum.catecashDevnetChainName) return 'devnet';
   if (chain === ChainNameEnum.catecashTestnetChainName) return 'testnet';
+  if (chain === ChainNameEnum.catecashMainnetChainName) return 'mainnet';
   return undefined;
+}
+
+export function cate20DexPlatform(chain: ChainNameEnum, platform?: string): boolean {
+  const network = cate20DexNetwork(chain);
+  return !!network && (network === 'devnet' || platform === 'ios');
 }
 
 export function cate20DexEndpoint(chain: ChainNameEnum): string {
@@ -216,11 +228,8 @@ export async function cate20RelayStatus(chain: ChainNameEnum): Promise<Cate20Rel
       return intentFailure(body.error);
     return intentFailure('invalid_intent_response');
   }
-  const genesis = network === 'devnet'
-    ? '6b9c4d783359202111571c123309b2c0511d1bf9036f74dee4921f04e1f0a9cf'
-    : '15999c77e978a180c2f3fe2ec8478f8123e5c923f20bedaaf1b156fc38c4dda2';
   if (!isRecord(body) || body.network !== network || typeof body.genesis !== 'string' ||
-      body.genesis !== genesis ||
+      body.genesis !== dexGenesis[network] ||
       !isHeight(body.scannedHeight) || !isHeight(body.tip) ||
       body.scannedHeight > body.tip || !isHash(body.scannedHash) ||
       !isHeight(body.intentActivationHeight) ||
@@ -232,6 +241,7 @@ export async function cate20RelayStatus(chain: ChainNameEnum): Promise<Cate20Rel
 }
 
 export type Cate20Token = { ticker: string; amount: string; decimals: number };
+export type Cate20ActiveIntent = { ticker: string; txid: string; expiryHeight: number };
 export type Cate20Account = {
   network: string;
   address: string;
@@ -240,6 +250,7 @@ export type Cate20Account = {
   tip: number;
   nextNonce: string;
   tokens: Cate20Token[];
+  activeIntents?: Cate20ActiveIntent[];
 };
 
 export async function cate20Accounts(chain: ChainNameEnum, addresses: string[]): Promise<Cate20Account[]> {
@@ -257,6 +268,15 @@ export async function cate20Accounts(chain: ChainNameEnum, addresses: string[]):
       if (!/^(?:[a-z0-9]{1,8}|[A-Z]{1,8})$/.test(token.ticker) || !/^\d+$/.test(token.amount) ||
           !Number.isInteger(token.decimals) || token.decimals < 0 || token.decimals > 18)
         throw new Error('Token indexer returned invalid data.');
+    }
+    if (account.activeIntents !== undefined) {
+      if (!Array.isArray(account.activeIntents)) throw new Error('Token indexer returned invalid data.');
+      for (const intent of account.activeIntents) {
+        if (!isRecord(intent) || typeof intent.ticker !== 'string' ||
+            typeof intent.txid !== 'string' || !tickerPattern.test(intent.ticker) || !txidPattern.test(intent.txid) ||
+            !isHeight(intent.expiryHeight))
+          throw new Error('Token indexer returned invalid data.');
+      }
     }
     return account;
   }));

@@ -4,7 +4,8 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AddressKindEnum, ChainNameEnum, TransparentAddressClass } from '@app/AppState';
 import { ContextAppLoadedProvider, defaultAppContextLoaded } from '@app/context';
 import { cate20Accounts, cate20Intent } from '@app/services/cate20';
-import { loadSellerIntent } from '@app/services/cate20SellerStore';
+import { loadSellerIntent, sellerHash } from '@app/services/cate20SellerStore';
+import { useResult } from '@app/navigation/results';
 import { RPCAddressScopeEnum } from '@app/walletBackend/enums/RPCAddressScopeEnum';
 import Cate20Transfer from '@screens/Send/components/Cate20Transfer';
 
@@ -123,19 +124,66 @@ test('Tests that a sale created during the confirmation dialog stops signing.', 
   expect(send).not.toHaveBeenCalled();
 });
 
-test('Tests that an active Testnet sale warns before sending the same token.', async () => {
-  const chain = ChainNameEnum.catecashTestnetChainName;
-  const address = 'EMHKsQKxJbucJ4NBdJ9xZ9ZdDayLWutX19e';
+test.each([
+  [ChainNameEnum.catecashTestnetChainName, 'EMHKsQKxJbucJ4NBdJ9xZ9ZdDayLWutX19e'],
+  [ChainNameEnum.catecashMainnetChainName, 'CaWh9Tn12TbdnMSQA6Fc14Zv4A7MkXDdBYV'],
+])('Tests that an active %s sale warns before sending the same token.', async (chain, address) => {
+  const network = chain === ChainNameEnum.catecashTestnetChainName ? 'testnet' : 'mainnet';
   const owners = [new TransparentAddressClass(0, address, AddressKindEnum.t, RPCAddressScopeEnum.external)];
-  load.mockResolvedValue({ ...sale, seller: address });
-  lookup.mockResolvedValue({ kind: 'intent', intent: { ...accepted, network: 'testnet',
-    seller: '42'.repeat(20) } });
-  accounts.mockResolvedValue([{ network: 'testnet', address, scannedHeight: 100, tip: 100, nextNonce: '3',
-    tokens: [{ ticker: 'CAT', amount: '1000', decimals: 0 }] }]);
+  load.mockResolvedValue(network === 'mainnet' ? undefined : { ...sale, seller: address });
+  lookup.mockResolvedValue({ kind: 'intent', intent: { ...accepted, network,
+    seller: sellerHash(address) ?? '' } });
+  accounts.mockResolvedValue([{ network, address, scannedHeight: 100, tip: 100, nextNonce: '3',
+    tokens: [{ ticker: 'CAT', amount: '1000', decimals: 0 }],
+    activeIntents: network === 'mainnet' ? [{ ticker: 'CAT', txid: sale.txid, expiryHeight: 100 }] : undefined }]);
   const view = render(form('seller', chain, owners));
   await enter(view);
   expect(await view.findByTestId(warning)).toHaveTextContent(/cate20-transfer\.active /);
   expect(view.getByTestId(review)).toBeDisabled();
-  expect(load).toHaveBeenCalledWith(chain, 'seller');
-  expect(lookup).toHaveBeenCalledWith(chain, sale.txid, expect.anything());
+  if (network === 'testnet') {
+    expect(load).toHaveBeenCalledWith(chain, 'seller');
+    expect(lookup).toHaveBeenCalledWith(chain, sale.txid, expect.anything());
+  } else {
+    expect(load).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
+  }
+  if (network === 'mainnet') {
+    const scanned = jest.mocked(useResult).mock.calls.find(([request]) => request === 'cate20.address')?.[1];
+    act(() => scanned?.(address));
+    expect(view.getByTestId('send.cate20.recipient')).toHaveProp('value', address);
+  }
+});
+
+test('Tests that Mainnet send waits when the relay omits active-intent accounting.', async () => {
+  const chain = ChainNameEnum.catecashMainnetChainName;
+  const address = 'CaWh9Tn12TbdnMSQA6Fc14Zv4A7MkXDdBYV';
+  const owners = [new TransparentAddressClass(0, address, AddressKindEnum.t, RPCAddressScopeEnum.external)];
+  load.mockResolvedValue(undefined);
+  accounts.mockResolvedValue([{ network: 'mainnet', address, scannedHeight: 100, tip: 100,
+    nextNonce: '3', tokens: [{ ticker: 'CAT', amount: '1000', decimals: 0 }] }]);
+  const view = render(form('seller', chain, owners));
+  await enter(view);
+  expect(await view.findByTestId(warning)).toHaveTextContent(/cate20-transfer\.uncertain/);
+  expect(view.getByTestId(review)).toBeDisabled();
+  expect(lookup).not.toHaveBeenCalled();
+});
+
+test('Tests that a newly confirmed Mainnet intent stops signing after review.', async () => {
+  const chain = ChainNameEnum.catecashMainnetChainName;
+  const address = 'CaWh9Tn12TbdnMSQA6Fc14Zv4A7MkXDdBYV';
+  const owners = [new TransparentAddressClass(0, address, AddressKindEnum.t, RPCAddressScopeEnum.external)];
+  const account = { network: 'mainnet', address, scannedHeight: 100, tip: 100, nextNonce: '3',
+    tokens: [{ ticker: 'CAT', amount: '1000', decimals: 0 }], activeIntents: [] };
+  load.mockResolvedValue(undefined);
+  accounts.mockResolvedValue([account]);
+  const view = render(form('seller', chain, owners));
+  await enter(view);
+  await waitFor(() => expect(view.getByTestId(review)).toBeEnabled());
+  fireEvent.press(view.getByTestId(review));
+  accounts.mockResolvedValueOnce([{ ...account,
+    activeIntents: [{ ticker: 'CAT', txid: sale.txid, expiryHeight: 100 }] }]);
+  const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
+  await act(async () => { buttons?.[1].onPress?.(); });
+  expect(await view.findByTestId(warning)).toHaveTextContent(/cate20-transfer\.active /);
+  expect(send).not.toHaveBeenCalled();
 });
