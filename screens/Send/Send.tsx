@@ -106,6 +106,7 @@ import { ChainLogo } from '@ui/widgets/ChainSelect';
 import { formatAtomicAmount } from '@app/utils/formatAmount';
 import SolanaHomeBalances from '@screens/CateTrade/SolanaHomeBalances';
 import Cate20Balances from '@screens/History/components/Cate20Balances';
+import { cate20DexPlatform } from '@app/services/cate20';
 import { TAB_BAR_CLEARANCE } from '@app/navigation/CustomTabBar';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { sendReport } from './sendReport';
@@ -166,7 +167,8 @@ const Send: React.FunctionComponent<SendProps> = ({ route, navigation: tabNaviga
     walletChainName === ChainNameEnum.catecashMainnetChainName;
   const devnetCatecash =
     walletChainName === ChainNameEnum.catecashDevnetChainName;
-  const chooseAsset = mainnetCatecash || devnetCatecash;
+  const tokenNetwork = cate20DexPlatform(walletChainName, Platform.OS);
+  const chooseAsset = mainnetCatecash || tokenNetwork;
   const [sendAsset, setSendAsset] = useState<
     'CATE' | 'SOL' | 'Catecoin' | 'Tokens' | undefined
   >();
@@ -1130,6 +1132,11 @@ const Send: React.FunctionComponent<SendProps> = ({ route, navigation: tabNaviga
                       {devnetCatecash && <Cate20Balances filter={assetSearch}
                         onSelect={ticker => { tabNavigation.setParams({ asset: 'Tokens', ticker }); setSendAsset('Tokens'); setAssetSearch(''); }} />}
                     </View>
+                    {tokenNetwork && 'TOKENS CATE-20 CREATE'.toLowerCase().includes(assetSearch.trim().toLowerCase()) &&
+                      <Card flush><ListRow title={translate('cate20-create.assets-title') as string}
+                        subtitle={translate('cate20-create.assets-subtitle') as string}
+                        onPress={() => { setSendAsset('Tokens'); setAssetSearch(''); }}
+                        testID="send.asset.Tokens" /></Card>}
                   </View>
                 ) : mainnetCatecash && (sendAsset === 'SOL' || sendAsset === 'Catecoin') ? (
                   <React.Suspense
@@ -1141,7 +1148,7 @@ const Send: React.FunctionComponent<SendProps> = ({ route, navigation: tabNaviga
                   >
                     <SolanaTransfer asset={sendAsset} />
                   </React.Suspense>
-                ) : devnetCatecash && sendAsset === 'Tokens' ? (
+                ) : tokenNetwork && sendAsset === 'Tokens' ? (
                   <React.Suspense fallback={<Text variant="bodySmall" tone="muted">Loading tokens…</Text>}>
                     <Cate20Transfer initialTicker={route.params?.ticker} />
                   </React.Suspense>

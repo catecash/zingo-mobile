@@ -17,6 +17,7 @@ import Text from '@ui/primitives/Text';
 import TextField, { FieldAction } from '@ui/primitives/TextField';
 import { ScanIcon } from '@ui/primitives/Icons/ScanIcon';
 import Cate20Sell from './Cate20Sell';
+import Cate20Create from './Cate20Create';
 
 type Pending = { source: string; nonce: string; txid: string };
 type TokenSnapshot = { accounts: Cate20Account[]; pending?: Pending; confirmed?: string };
@@ -72,6 +73,7 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
   const [message, setMessage] = useState('');
   const [confirmed, setConfirmed] = useState('');
   const [selling, setSelling] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState<Pending | undefined>();
   const pendingKey = `cate20.pending.${walletId}`;
   const [saleCheck, setSaleCheck] = useState<SaleCheck>();
@@ -238,6 +240,8 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
 
   if (selling) return <Cate20Sell key={`${walletId}.${walletChainName}`} initialTicker={selectedTicker}
     onClose={() => setSelling(false)} />;
+  if (creating) return <Cate20Create key={`${walletId}.${walletChainName}`}
+    onClose={() => setCreating(false)} />;
 
   return (
     <View style={styles.form}>
@@ -307,6 +311,9 @@ export default function Cate20Transfer({ initialTicker }: { initialTicker?: stri
               testID="cate20.dex.sell.open" />}
         </View>
       </>}
+      {cate20DexPlatform(walletChainName, Platform.OS) && !readOnly &&
+        <Button variant="secondary" title={translate('cate20-create.open') as string}
+          onPress={() => setCreating(true)} testID="cate20.create.open" />}
     </View>
   );
 }
